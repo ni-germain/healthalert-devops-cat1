@@ -27,6 +27,7 @@
             <a href="#admin-dashboard">Dashboard overview</a>
             <a href="#admin-hospitals">Hospital management</a>
             <a href="#admin-hospital-add">Add a facility</a>
+            <a href="#admin-resource-management">Resource Management</a>
             <a href="#admin-beds">Bed management</a>
             <a href="#admin-staff">Doctors and staff</a>
             <a href="#admin-ambulances">Ambulance management</a>
@@ -36,6 +37,7 @@
             <a href="/hospital?type=ambulances">Ambulance requests</a>
             <a href="/hospital">Patient request queue</a>
             <a href="/hospital#hospital-notifications">Notifications</a>
+            <a href="#admin-email-status">Email configuration status</a>
             <a href="#admin-accounts">Staff and accounts</a>
             <a href="#admin-emergency-contacts">Emergency contacts</a>
             <a href="#admin-first-aid">First-aid content</a>
@@ -56,6 +58,10 @@
             <div class="admin-metric-card"><span>Pending requests</span><strong id="metric-pending">Loading…</strong></div>
             <div class="admin-metric-card"><span>Approved requests</span><strong id="metric-approved">Loading…</strong></div>
           </div>
+          <section id="admin-email-status" class="admin-card email-status-card">
+            <div class="admin-card-heading"><span class="admin-number">SMTP</span><div><h3>Email configuration status</h3><p id="email-status-message">Checking configured Gmail SMTP settings…</p></div></div>
+            <div class="email-status-actions"><strong id="email-status-label" role="status">Loading…</strong><button id="email-test-button" class="button button-outline" type="button">Test Gmail connection</button></div>
+          </section>
           <section id="admin-settings" class="admin-card password-card">
             <h3>Change password</h3>
             <form id="password-change-form" class="form-row">
@@ -101,6 +107,12 @@
             <button class="button button-primary" type="submit">Add verified facility</button>
           </form>
         </section>
+        <section id="admin-resource-management" class="admin-card resource-management-card">
+          <div class="admin-card-heading"><span class="admin-number">RESOURCE</span><div><h3>Resource Management</h3><p>Select a hospital in the forms below to review or publish verified bed, staffing, and ambulance information. Hospital-submitted reports stay private until approved.</p></div></div>
+          <div id="resource-report-queue" class="audit-list">Loading hospital reports…</div>
+          <h4>Recent report decisions</h4>
+          <div id="resource-report-history" class="audit-list">Loading report history…</div>
+        </section>
         <section id="admin-beds" class="admin-card">
           <div class="admin-card-heading"><span class="admin-number">03</span><div><h3>Update bed availability</h3><p>Available beds are calculated from total minus occupied.</p></div></div>
           <form id="beds-form" class="form-stack">
@@ -108,7 +120,10 @@
             <div class="form-row"><label>Total beds<input name="total_beds" type="number" min="0" required></label><label>Occupied beds<input name="occupied_beds" type="number" min="0" required></label></div>
             <div class="form-row"><label>ICU beds<input name="icu_total" type="number" min="0" required></label><label>ICU occupied<input name="icu_occupied" type="number" min="0" required></label></div>
             <div class="form-row"><label>Emergency beds<input name="emergency_total" type="number" min="0" required></label><label>Emergency occupied<input name="emergency_occupied" type="number" min="0" required></label></div>
-            <button class="button button-primary" type="submit">Save bed report</button>
+            <div id="bed-availability-summary" class="resource-summary" aria-live="polite">Availability is not reported.</div>
+            <label class="check-label"><input name="verified" type="checkbox" required> I verified these resource figures with the hospital</label>
+            <label>Verification source or method<input name="verification_note" required maxlength="300" placeholder="Official report URL, call reference, or report date"></label>
+            <button class="button button-primary" type="submit">Save and publish bed report</button>
           </form>
         </section>
         <section id="admin-staff" class="admin-card">
@@ -117,8 +132,10 @@
             <label>Hospital<select name="hospital_id" class="hospital-select" required></select></label>
             <div class="form-row"><label>Doctors on duty<input name="doctors_on_duty" type="number" min="0" required></label><label>Nurses on duty<input name="nurses_on_duty" type="number" min="0" required></label></div>
             <label>Specialists on duty<input name="specialists_on_duty" type="number" min="0" required></label>
-            <label>Departments (one per line: name | doctors | nurses | specialists)<textarea name="departments" rows="4"></textarea></label>
-            <button class="button button-primary" type="submit">Save staffing report</button>
+            <label>Departments and shifts (one per line: name | doctors | nurses | specialists | shift)<textarea name="departments" rows="4"></textarea></label>
+            <label class="check-label"><input name="verified" type="checkbox" required> I verified these resource figures with the hospital</label>
+            <label>Verification source or method<input name="verification_note" required maxlength="300" placeholder="Official report URL, call reference, or report date"></label>
+            <button class="button button-primary" type="submit">Save and publish staffing report</button>
           </form>
         </section>
         <section id="admin-ambulances" class="admin-card">
@@ -128,7 +145,9 @@
             <label>Total ambulances<input name="total_ambulances" type="number" min="0" required></label>
             <div class="form-row"><label>Available<input name="available" type="number" min="0" required></label><label>Assigned<input name="assigned" type="number" min="0" required></label></div>
             <div class="form-row"><label>Responding<input name="responding" type="number" min="0" required></label><label>Under maintenance<input name="maintenance" type="number" min="0" required></label></div>
-            <button class="button button-primary" type="submit">Save ambulance report</button>
+            <label class="check-label"><input name="verified" type="checkbox" required> I verified these resource figures with the hospital</label>
+            <label>Verification source or method<input name="verification_note" required maxlength="300" placeholder="Official report URL, call reference, or report date"></label>
+            <button class="button button-primary" type="submit">Save and publish ambulance report</button>
           </form>
         </section>
         <section id="admin-accounts" class="admin-card">

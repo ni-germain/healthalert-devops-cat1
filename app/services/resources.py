@@ -168,6 +168,7 @@ def normalize_staff_update(payload, hospital_id, actor):
                 "doctors_on_duty": department_doctors,
                 "nurses_on_duty": department_nurses,
                 "specialists_on_duty": department_specialists,
+                "shift": _text(row, "shift", maximum=40, required=False),
             }
         )
     if sum(row["doctors_on_duty"] for row in clean_departments) > doctors:
@@ -178,9 +179,11 @@ def normalize_staff_update(payload, hospital_id, actor):
         raise ApiError(400, "department_totals_exceed_staff", "Department specialists cannot exceed the hospital total.")
     return {
         "hospital_id": hospital_id,
+        "total_reported_staff": doctors + nurses,
         "doctors_on_duty": doctors,
         "nurses_on_duty": nurses,
         "specialists_on_duty": specialists,
+        "available_specialists": specialists,
         "departments": clean_departments,
         "last_updated": now_utc(),
         "updated_by": actor,

@@ -47,30 +47,33 @@
       <div id="hospital-notifications" class="audit-list"></div>
     </section>
     <section id="hospital-resource-editor" class="admin-card hospital-resource-editor">
-      <div class="admin-card-heading"><span class="admin-number">LIVE</span><div><h3>Hospital resource report</h3><p>Reports are immediately reflected publicly, with approved reservations overlaid automatically.</p></div></div>
+      <div class="admin-card-heading"><span class="admin-number">REPORT</span><div><h3>Hospital resource report</h3><p>Submissions are saved and audited, then remain private until a Super Administrator verifies and publishes them. Published bed availability reflects reservations automatically.</p></div></div>
       <div class="resource-editor-grid">
         <form id="hospital-beds-form" class="form-stack">
           <h4>Bed capacity</h4>
           <div class="form-row"><label>Total beds<input name="total_beds" type="number" min="0" required></label><label>Occupied beds<input name="occupied_beds" type="number" min="0" required></label></div>
           <div class="form-row"><label>ICU beds<input name="icu_total" type="number" min="0" required></label><label>ICU occupied<input name="icu_occupied" type="number" min="0" required></label></div>
           <div class="form-row"><label>Emergency beds<input name="emergency_total" type="number" min="0" required></label><label>Emergency occupied<input name="emergency_occupied" type="number" min="0" required></label></div>
-          <button class="button button-primary" type="submit">Save bed report</button>
+          <button class="button button-primary" type="submit">Submit bed report for review</button>
         </form>
         <form id="hospital-ambulance-form" class="form-stack">
           <h4>Ambulance fleet</h4>
           <label>Total ambulances<input name="total_ambulances" type="number" min="0" required></label>
           <div class="form-row"><label>Available<input name="available" type="number" min="0" required></label><label>Assigned<input name="assigned" type="number" min="0" required></label></div>
           <div class="form-row"><label>Responding<input name="responding" type="number" min="0" required></label><label>Maintenance<input name="maintenance" type="number" min="0" required></label></div>
-          <button class="button button-primary" type="submit">Save ambulance report</button>
+          <button class="button button-primary" type="submit">Submit ambulance report for review</button>
         </form>
         <form id="hospital-staff-form" class="form-stack">
           <h4>Medical staff on duty</h4>
           <div class="form-row"><label>Doctors<input name="doctors_on_duty" type="number" min="0" required></label><label>Nurses<input name="nurses_on_duty" type="number" min="0" required></label></div>
           <label>Specialists<input name="specialists_on_duty" type="number" min="0" required></label>
-          <p class="form-help">Enter current hospital-confirmed counts. These figures are public and include the report timestamp and account.</p>
-          <button class="button button-primary" type="submit">Save staffing report</button>
+          <label>Departments and shifts (one per line: name | doctors | nurses | specialists | shift)<textarea name="departments" rows="4"></textarea></label>
+          <p class="form-help">Enter current hospital-confirmed counts. The report remains private until approved.</p>
+          <button class="button button-primary" type="submit">Submit staffing report for review</button>
         </form>
       </div>
+      <h4>Resource report status</h4>
+      <div id="hospital-resource-report-history" class="audit-list">Loading resource report history…</div>
       <form id="appointment-capacity-form" class="form-row appointment-capacity-form">
         <label>Department/service<input name="department" required maxlength="100"></label>
         <label>Appointments per time slot<input name="capacity" type="number" min="1" max="100" required></label>

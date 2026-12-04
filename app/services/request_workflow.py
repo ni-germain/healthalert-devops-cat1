@@ -200,8 +200,11 @@ def make_notification(request_record, message, next_steps, actor, *, notificatio
     return {
         "notification_id": secrets.token_hex(16),
         "request_id": request_record["request_id"],
+        "patient_name": request_record.get("patient_name"),
         "reference_number": request_record["reference_number"],
         "hospital_id": request_record["hospital_id"],
+        "request_type": request_record["type"],
+        "request_status": request_record["status"],
         "type": notification_type,
         "service": request_record["bed_category"]
         if request_record["type"] == "beds"

@@ -7,7 +7,6 @@ let account = null;
 let hospitalId = "";
 let hospitalName = "";
 let hospitalRecords = [];
-let staffDepartments = [];
 
 const el = (tag, className, value) => {
   const node = document.createElement(tag);
@@ -291,6 +290,50 @@ function fillResourceForm(form, record, fields) {
   });
 }
 
+function formatDepartments(departments = []) {
+  return departments.map((row) =>
+    `${row.name} | ${row.doctors_on_duty} | ${row.nurses_on_duty} | ${row.specialists_on_duty} | ${row.shift || ""}`
+  ).join("\n");
+}
+
+function parseDepartments(value) {
+  return value.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+    const [name, doctors, nurses, specialists, shift] = line.split("|").map((part) => part.trim());
+    return {
+      name,
+      doctors_on_duty: Number(doctors),
+      nurses_on_duty: Number(nurses),
+      specialists_on_duty: Number(specialists),
+      shift: shift || "",
+    };
+  });
+}
+
+function renderResourceReportHistory(reports) {
+  const list = document.querySelector("#hospital-resource-report-history");
+  list.replaceChildren();
+  if (!reports.length) {
+    list.textContent = "No resource reports have been submitted for this hospital.";
+    return;
+  }
+  reports.slice().reverse().forEach((report) => {
+    const row = el("div", "audit-entry");
+    const title = el(
+      "strong",
+      "",
+      `${report.resource_type.replaceAll("_", " ")} · ${report.status}`,
+    );
+    const detail = el(
+      "span",
+      "",
+      `Submitted ${new Date(report.submitted_at).toLocaleString()} by ${report.submitted_by}` +
+        (report.rejection_reason ? ` · ${report.rejection_reason}` : ""),
+    );
+    row.append(title, detail);
+    list.append(row);
+  });
+}
+
 async function loadAll() {
   const resourcesPath = account.role === "super_admin"
     ? `/api/hospital/resources?hospital_id=${encodeURIComponent(hospitalId)}`
@@ -317,7 +360,9 @@ async function loadAll() {
   fillResourceForm(document.querySelector("#hospital-staff-form"), resourceData.resources.staff_report, [
     "doctors_on_duty", "nurses_on_duty", "specialists_on_duty",
   ]);
-  staffDepartments = resourceData.resources.staff_report.departments || [];
+  document.querySelector("#hospital-staff-form").elements.departments.value =
+    formatDepartments(resourceData.resources.staff_report.departments || []);
+  renderResourceReportHistory(resourceData.resources.resource_reports || []);
   const notifications = document.querySelector("#hospital-notifications");
   notifications.replaceChildren();
   if (!notificationData.items.length) {
@@ -403,7 +448,7 @@ document.querySelector("#hospital-beds-form").addEventListener("submit", async (
   if (account.role === "super_admin") values.hospital_id = hospitalId;
   try {
     await api("/api/hospital/resources/beds", { method: "PUT", body: values });
-    showMessage("Bed resource report saved with your account and timestamp.");
+    showMessage("Bed report submitted for Super Administrator review; public availability was not changed.");
     await loadAll();
   } catch (error) {
     showMessage(error.message, "error");
@@ -418,7 +463,7 @@ document.querySelector("#hospital-ambulance-form").addEventListener("submit", as
   if (account.role === "super_admin") values.hospital_id = hospitalId;
   try {
     await api("/api/hospital/resources/ambulances", { method: "PUT", body: values });
-    showMessage("Ambulance resource report saved with your account and timestamp.");
+    showMessage("Ambulance report submitted for Super Administrator review; public availability was not changed.");
     await loadAll();
   } catch (error) {
     showMessage(error.message, "error");
@@ -430,11 +475,11 @@ document.querySelector("#hospital-staff-form").addEventListener("submit", async 
   const values = Object.fromEntries(new FormData(event.currentTarget).entries());
   ["doctors_on_duty", "nurses_on_duty", "specialists_on_duty"]
     .forEach((field) => { values[field] = Number(values[field]); });
-  values.departments = staffDepartments;
+  values.departments = parseDepartments(values.departments);
   if (account.role === "super_admin") values.hospital_id = hospitalId;
   try {
     await api("/api/hospital/resources/medical-staff", { method: "PUT", body: values });
-    showMessage("Staffing report saved with your account and timestamp.");
+    showMessage("Staffing report submitted for Super Administrator review; public figures were not changed.");
     await loadAll();
   } catch (error) {
     showMessage(error.message, "error");

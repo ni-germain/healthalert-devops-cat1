@@ -23,7 +23,7 @@ def _resource_record(filename, hospital_id, hospital_name):
         (row for row in _store().read(filename) if row["hospital_id"] == hospital_id),
         None,
     )
-    if record is None:
+    if record is None or not record.get("last_updated"):
         return {
             "hospital_id": hospital_id,
             "hospital_name": hospital_name,
@@ -31,7 +31,21 @@ def _resource_record(filename, hospital_id, hospital_name):
             "last_updated": None,
             "updated_by": None,
         }
-    return {**record, "hospital_name": hospital_name, "report_status": "reported"}
+    private_fields = {
+        "reports",
+        "verified_by",
+        "verified_at",
+        "verification_note",
+        "published_by",
+    }
+    public_record = {
+        key: value for key, value in record.items() if key not in private_fields
+    }
+    return {
+        **public_record,
+        "hospital_name": hospital_name,
+        "report_status": "reported",
+    }
 
 
 def _hospital_resources(hospital):

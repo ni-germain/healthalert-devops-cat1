@@ -1,3 +1,6 @@
+import smtplib
+from datetime import datetime, timezone
+
 from flask import Blueprint, current_app, jsonify, request
 
 from app.errors import ApiError
@@ -14,12 +17,25 @@ from app.services.resources import (
     normalize_first_aid,
     normalize_hospital,
     hospital_identity,
+    is_hospital_facility,
     normalize_staff_update,
 )
-from app.services.request_workflow import effective_ambulance_record, effective_bed_record
+from app.services.notification_delivery import (
+    check_smtp_connection,
+    email_configuration_status,
+)
+from app.services.request_workflow import (
+    effective_ambulance_record,
+    effective_bed_record,
+)
 
 
 admin_api = Blueprint("admin_api", __name__, url_prefix="/api/admin")
+RESOURCE_TYPES = {
+    "beds": ("beds.json", normalize_bed_update),
+    "medical_staff": ("medical_staff.json", normalize_staff_update),
+    "ambulances": ("ambulances.json", normalize_ambulance_update),
+}
 
 
 def _store():
@@ -31,16 +47,53 @@ def _actor():
 
 
 def _update_hospital_resource(filename, hospital_id, payload, normalize, result_key):
+    verification_note = payload.get("verification_note")
+    if payload.get("verified") is not True:
+        raise ApiError(
+            400,
+            "resource_verification_required",
+            "Confirm that the resource figures were verified before publishing.",
+        )
+    if not isinstance(verification_note, str) or not verification_note.strip() or len(verification_note.strip()) > 300:
+        raise ApiError(
+            400,
+            "verification_note_required",
+            "Provide a short verification source or method of up to 300 characters.",
+        )
+    actor = _actor()
     hospital = next(
         (row for row in _store().read("hospitals.json") if row["hospital_id"] == hospital_id),
         None,
     )
-    if not hospital:
+    if not hospital or not is_hospital_facility(hospital):
         raise ApiError(404, "hospital_not_found", "No hospital record matches that ID.")
-    record = normalize(payload, hospital_id, _actor())
+    record = normalize(payload, hospital_id, actor)
+    verified_at = datetime.now(timezone.utc).isoformat()
+    record.update(
+        {
+            "verified_by": actor,
+            "verified_at": verified_at,
+            "verification_note": verification_note.strip(),
+            "published_by": actor,
+            "published_at": verified_at,
+        }
+    )
 
     def update(records, related):
         state = related["workflow.json"]
+        existing = next(
+            (row for row in records if row["hospital_id"] == hospital_id),
+            None,
+        )
+        if existing and any(
+            item.get("status") == "pending"
+            for item in existing.get("reports", [])
+        ):
+            raise ApiError(
+                409,
+                "resource_report_pending",
+                "Review the pending hospital report before publishing a replacement.",
+            )
         if filename == "beds.json":
             effective = effective_bed_record(record, state)
             if min(
@@ -55,6 +108,7 @@ def _update_hospital_resource(filename, hospital_id, payload, normalize, result_
             if effective["available"] < 0:
                 raise ApiError(409, "resource_in_use", "The report cannot reduce ambulance availability below active assignments.")
         index = next((i for i, row in enumerate(records) if row["hospital_id"] == hospital_id), None)
+        record["reports"] = existing.get("reports", []) if existing else []
         if index is None:
             records.append(record)
         else:
@@ -82,28 +136,236 @@ def audit():
 @admin_required
 def resource_reports():
     hospitals = _store().read("hospitals.json")
-    bed_records = _store().read("beds.json")
-    staff_records = _store().read("medical_staff.json")
-    ambulance_records = _store().read("ambulances.json")
+    records_by_type = {
+        resource_type: _store().read(filename)
+        for resource_type, (filename, _normalize) in RESOURCE_TYPES.items()
+    }
+    workflow = _store().read("workflow.json")
     items = []
+    report_history = []
     for hospital in hospitals:
         hospital_id = hospital["hospital_id"]
         row = {"hospital_id": hospital_id, "hospital_name": hospital["name"]}
-        for key, records in (
-            ("beds", bed_records),
-            ("medical_staff", staff_records),
-            ("ambulances", ambulance_records),
-        ):
+        for key, records in records_by_type.items():
             record = next(
                 (item for item in records if item["hospital_id"] == hospital_id),
                 None,
             )
-            row[key] = {**record, "report_status": "reported"} if record else {
-                "hospital_id": hospital_id,
-                "report_status": "not_reported",
-            }
+            for report in (record or {}).get("reports", []):
+                report_history.append(
+                    {
+                        **report,
+                        "resource_type": key,
+                        "hospital_id": hospital_id,
+                        "hospital_name": hospital["name"],
+                    }
+                )
+            if record and record.get("last_updated"):
+                published = {**record, "report_status": "reported"}
+                if key == "beds":
+                    published = effective_bed_record(published, workflow)
+                elif key == "ambulances":
+                    published = effective_ambulance_record(published, workflow)
+                if key == "medical_staff":
+                    published.setdefault(
+                        "total_reported_staff",
+                        published.get("doctors_on_duty", 0)
+                        + published.get("nurses_on_duty", 0),
+                    )
+                published = {
+                    field: value
+                    for field, value in published.items()
+                    if field
+                    not in {
+                        "reports",
+                        "verified_by",
+                        "verified_at",
+                        "verification_note",
+                    }
+                }
+                row[key] = published
+            else:
+                row[key] = {
+                    "hospital_id": hospital_id,
+                    "report_status": "not_reported",
+                }
         items.append(row)
-    return jsonify(items=items)
+    report_history.sort(key=lambda item: item.get("submitted_at", ""), reverse=True)
+    pending = [row for row in report_history if row["status"] == "pending"]
+    return jsonify(items=items, reports=report_history, pending_reports=pending)
+
+
+@admin_api.get("/email/status")
+@admin_required
+def email_status():
+    return jsonify(status=email_configuration_status(current_app.config))
+
+
+@admin_api.post("/email/test")
+@admin_required
+@csrf_protected
+def test_email_connection():
+    status = email_configuration_status(current_app.config)
+    if status == "not_configured":
+        return jsonify(
+            status=status,
+            message="Gmail SMTP is not configured. Set the MAIL_* values in .env.",
+        )
+    try:
+        check_smtp_connection(current_app.config)
+    except (OSError, smtplib.SMTPException, ValueError) as error:
+        current_app.logger.warning(
+            "Administrator SMTP connection test failed (%s).",
+            type(error).__name__,
+        )
+        return jsonify(
+            status="connection_failed",
+            message="The SMTP connection or authentication failed. Check the local MAIL_* settings.",
+        )
+    current_app.logger.info("Administrator SMTP connection test succeeded.")
+    return jsonify(
+        status="configured",
+        message="Gmail SMTP connection and authentication succeeded.",
+    )
+
+
+def _find_resource_report(records, report_id):
+    for index, record in enumerate(records):
+        for report in record.get("reports", []):
+            if report.get("report_id") == report_id:
+                return index, record, report
+    raise ApiError(404, "resource_report_not_found", "No resource report matches that ID.")
+
+
+def _approve_report_resource(resource_type, report, hospital_id, state):
+    filename, normalize = RESOURCE_TYPES[resource_type]
+    normalized = normalize(report["data"], hospital_id, report["submitted_by"])
+    if filename == "beds.json":
+        effective = effective_bed_record(normalized, state)
+        if min(
+            effective["available_beds"],
+            effective["general_available"],
+            effective["icu_available"],
+            effective["emergency_available"],
+        ) < 0:
+            raise ApiError(
+                409,
+                "resource_in_use",
+                "The report cannot reduce capacity below current reservations or occupancy.",
+            )
+    elif filename == "ambulances.json":
+        effective = effective_ambulance_record(normalized, state)
+        if effective["available"] < 0:
+            raise ApiError(
+                409,
+                "resource_in_use",
+                "The report cannot reduce availability below active assignments.",
+            )
+    return normalized
+
+
+@admin_api.put("/resource-reports/<resource_type>/<report_id>/approve")
+@admin_required
+@csrf_protected
+def approve_resource_report(resource_type, report_id):
+    if resource_type not in RESOURCE_TYPES:
+        raise ApiError(404, "resource_type_not_found", "That resource type is not supported.")
+    payload = require_json_object()
+    verification_note = payload.get("verification_note")
+    if payload.get("verified") is not True:
+        raise ApiError(
+            400,
+            "resource_verification_required",
+            "Confirm that the report was verified before publishing.",
+        )
+    if not isinstance(verification_note, str) or not verification_note.strip() or len(verification_note.strip()) > 300:
+        raise ApiError(
+            400,
+            "verification_note_required",
+            "Provide a short verification source or method of up to 300 characters.",
+        )
+    filename, _normalize = RESOURCE_TYPES[resource_type]
+    actor = _actor()
+
+    def approve(records, related):
+        index, record, report = _find_resource_report(records, report_id)
+        if report["status"] != "pending":
+            raise ApiError(409, "resource_report_not_pending", "Only pending resource reports can be approved.")
+        hospital_id = record["hospital_id"]
+        normalized = _approve_report_resource(
+            resource_type,
+            report,
+            hospital_id,
+            related["workflow.json"],
+        )
+        decided_at = datetime.now(timezone.utc).isoformat()
+        report.update(
+            {
+                "status": "approved",
+                "decision_at": decided_at,
+                "decision_by": actor,
+                "verification_note": verification_note.strip(),
+            }
+        )
+        normalized.update(
+            {
+                "reports": record["reports"],
+                "verified_by": actor,
+                "verified_at": decided_at,
+                "verification_note": verification_note.strip(),
+                "published_by": actor,
+                "published_at": decided_at,
+            }
+        )
+        records[index] = normalized
+        return records, {"report": report, "resource": normalized}
+
+    result = _store().mutate_with_data(
+        filename,
+        ("workflow.json",),
+        approve,
+        actor=actor,
+        action="approve_resource_report",
+        resource_id=report_id,
+    )
+    return jsonify(report=result["report"], resource=result["resource"])
+
+
+@admin_api.put("/resource-reports/<resource_type>/<report_id>/reject")
+@admin_required
+@csrf_protected
+def reject_resource_report(resource_type, report_id):
+    if resource_type not in RESOURCE_TYPES:
+        raise ApiError(404, "resource_type_not_found", "That resource type is not supported.")
+    payload = require_json_object()
+    reason = payload.get("reason")
+    if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 1000:
+        raise ApiError(400, "rejection_reason_required", "Provide a rejection reason of up to 1000 characters.")
+    filename, _normalize = RESOURCE_TYPES[resource_type]
+    actor = _actor()
+
+    def reject(records):
+        _index, _record, report = _find_resource_report(records, report_id)
+        if report["status"] != "pending":
+            raise ApiError(409, "resource_report_not_pending", "Only pending resource reports can be rejected.")
+        report.update(
+            {
+                "status": "rejected",
+                "decision_at": datetime.now(timezone.utc).isoformat(),
+                "decision_by": actor,
+                "rejection_reason": reason.strip(),
+            }
+        )
+        return records, report
+
+    report = _store().mutate(
+        filename,
+        reject,
+        actor=actor,
+        action="reject_resource_report",
+        resource_id=report_id,
+    )
+    return jsonify(report=report)
 
 
 @admin_api.post("/hospitals")

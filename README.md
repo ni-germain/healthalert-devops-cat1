@@ -7,7 +7,7 @@ HealthAlert is not connected to hospital information systems, emergency dispatch
 ## What the system does
 
 - Lists 110 source-linked Kigali facilities in the current snapshot: 11 Ministry-listed hospitals and 99 additional entries from the Rwanda Military Medical Insurance (MMI) private-provider directory. Facility categories, district counts, search, type/service filters, and alphabetical ordering are available.
-- Shows bed, staffing, ambulance, and appointment capacity as unreported until a hospital account submits a report. Resource reports display their update time and responsible account.
+- Shows bed, staffing, ambulance, and appointment capacity as unreported until a verified report is published. Hospital staff submissions remain private until a Super Administrator reviews and approves them.
 - Provides public bed, ambulance, and appointment requests, random reference numbers, phone-verified tracking, and patient cancellation while a request remains eligible.
 - Provides hospital-scoped staff dashboards for request review, approval, rejection, information requests, appointment rescheduling, status updates, ambulance assignment/return, and bed, medical-staff, and ambulance reporting.
 - Reserves beds and appointment slots atomically when approved. A bed reservation can be moved to occupied when admission begins and is released on cancellation, completion, or expiry. Ambulances remain assigned/responding until authorised staff confirm return.
@@ -29,7 +29,7 @@ The public website is organized into dedicated pages that share the same header,
 | Emergency help | `/emergency` | Government-sourced emergency contacts and urgent guidance |
 | First aid | `/first-aid` | Source-linked guidance topics |
 
-The secure administration portal is separate from the public directory. Super Administrators sign in at `/admin`; hospital accounts use `/hospital` and remain restricted to their assigned facility. The administration sidebar links to existing hospital, resource, account, request, notification, settings, and audit-log functions. Public resource values remain “Not reported” until an authorised hospital account submits them.
+The secure administration portal is separate from the public directory. Super Administrators sign in at `/admin`; hospital accounts use `/hospital` and remain restricted to their assigned facility. The administration sidebar links to existing hospital, resource, account, request, notification, settings, and audit-log functions. Public resource values remain “Not reported” until a resource report is verified and published.
 
 ## Data integrity and privacy
 
@@ -149,7 +149,18 @@ Hospital staff sign in at `/hospital`. Their account is linked to one hospital a
 | `GET /api/notifications` | List notifications in the hospital scope |
 | `PUT /api/notifications/<notification_id>/read` | Mark a staff notification read |
 
-Approvals serialize with resource reads/writes under the shared file lock, so concurrent approvals cannot spend the same remaining capacity. Failed mutations do not replace the source JSON file.
+Hospital resource submissions are stored as pending reports and are not exposed as public availability until a Super Administrator reviews and approves them. The Super Administrator dashboard's **Resource Management** section lists pending and historical reports, supports approval with a verification note or rejection with a reason, and also supports direct verified publication. Every submission and decision is timestamped, attributed, and audited.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/admin/resource-reports` | View resource reports and their review history |
+| `PUT /api/admin/resource-reports/<resource_type>/<report_id>/approve` | Verify and publish a pending hospital report |
+| `PUT /api/admin/resource-reports/<resource_type>/<report_id>/reject` | Reject a pending report without changing public figures |
+| `PUT /api/admin/beds/<hospital_id>` | Directly publish verified bed figures |
+| `PUT /api/admin/medical-staff/<hospital_id>` | Directly publish verified staff figures |
+| `PUT /api/admin/ambulances/<hospital_id>` | Directly publish verified ambulance figures |
+
+Direct publication and report approval require explicit verification confirmation and a short source/method note. Resource and request mutations serialize under the shared file lock, so concurrent approvals cannot spend the same remaining capacity. Failed mutations do not replace the source JSON file.
 
 ## Public API
 
@@ -173,14 +184,16 @@ API errors use `{"error":{"code":"...","message":"..."}}`. Resource fields are n
 `.env.example` lists required administrator variables and optional notification settings:
 
 - `ADMIN_EMAIL`, `ADMIN_INITIAL_PASSWORD`, and `SECRET_KEY` are required for a fresh local/Compose installation. A one-time legacy hash import is available only for existing deployments that still have both old administrator variables.
-- Free Gmail SMTP delivery uses `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, and `SMTP_USE_TLS=true`. Set `SMTP_USERNAME` and `SMTP_FROM` to the sending Gmail address and `SMTP_PASSWORD` to a Google App Password, not the normal Google account password. App Passwords require 2-Step Verification; see [Google's App Password instructions](https://support.google.com/accounts/answer/185833). Paste the generated App Password without spaces.
-- For a new installation, copy `.env.example` to `.env` and replace the Gmail placeholders; on an existing installation, add or update those settings in `.env`. Restart the Compose app after changing its environment. Keep `.env` private; it is excluded from Git. For Kubernetes, provide the SMTP values through `.env` and regenerate/apply the existing `healthalert-secrets` Secret. Never commit an App Password or paste it into source files.
-- Email is optional and is sent only to patients who supplied an email address. HealthAlert records `sent` only after SMTP accepts the message; missing configuration or delivery errors leave the in-app notification available and do not claim delivery. A free Gmail account is subject to Google's sending limits and policies and is not an emergency dispatch or guaranteed-delivery service.
+- Gmail SMTP reads `MAIL_SERVER=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USE_TLS=True`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_DEFAULT_SENDER` from the local `.env` file. The legacy `SMTP_*` names remain supported for existing deployments.
+- To create `MAIL_PASSWORD`, enable 2-Step Verification for the sending Google account and create an App Password in the Google Account security settings. Use that App Password—not the account password—and keep it private. See [Google's App Password instructions](https://support.google.com/accounts/answer/185833). Put the sending Gmail address in both `MAIL_USERNAME` and `MAIL_DEFAULT_SENDER`.
+- On a new installation, copy `.env.example` to `.env` and replace its placeholders. The `.env` file is excluded from Git; never commit or paste an App Password into source files. Restart/recreate the Compose app after changing configuration. For Kubernetes, regenerate and apply the existing `healthalert-secrets` Secret using `scripts/write_k8s_secret_env.py`.
+- Email is optional and is sent only when the patient supplied a valid email address. Submission and status-change notifications are saved with the request before SMTP delivery is attempted, so delivery failures do not undo requests or decisions. A delivery is labelled `sent` only after Gmail's SMTP server accepts it; otherwise the in-app notice remains and the delivery status reflects the failure or missing configuration. Gmail acceptance does not guarantee inbox delivery, and Gmail sending limits apply.
+- The Super Administrator dashboard shows the configuration state without revealing credentials. Use **Test Gmail connection** to test SMTP/TLS authentication without sending an email. The corresponding endpoints are `GET /api/admin/email/status` and CSRF-protected `POST /api/admin/email/test`.
 - Configure `SMS_PROVIDER_URL` and `SMS_PROVIDER_TOKEN` for a provider that accepts the application's HTTPS JSON request format.
 
 If a channel is missing or delivery fails, the notification records that status and keeps the in-app notice. Never infer successful delivery from configuration alone.
 
-Hospital Administrators and Hospital Staff can submit hospital-confirmed doctor, nurse, and specialist on-duty counts from the hospital dashboard's **Medical staff on duty** form. Reports are timestamped, attributed to the signed-in account, audited, and reflected in the public resource dashboard. Until a hospital submits a report, the public value remains **Not reported**.
+Hospital Administrators and Hospital Staff can submit hospital-confirmed bed, medical-staff, and ambulance reports from the hospital dashboard. Reports are timestamped, attributed to the signed-in account, and audited. They remain private until a Super Administrator reviews and approves them; rejected or pending reports never replace the public resource figures. If no approved report exists, the public value remains **Not reported**.
 
 ## JSON data, Linux permissions, and audit
 

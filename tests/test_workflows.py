@@ -1,6 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
+from app import create_app
+from app.services.workflow_state import deliver_notification
+
 
 ADMIN_EMAIL = "admin@healthalert.rw"
 ADMIN_PASSWORD = "test-only-password"
@@ -44,13 +47,14 @@ def _submit_request(client, request_type, payload):
     return response.json["request"]
 
 
-def _bed_request(client, *, phone="0788123456"):
+def _bed_request(client, *, phone="0788123456", email=None):
     return _submit_request(
         client,
         "beds",
         {
             "patient_name": "Test Patient",
             "phone": phone,
+            "email": email,
             "district": "Nyarugenge",
             "hospital_id": "rw-chuk",
             "bed_category": "General",
@@ -63,7 +67,7 @@ def _bed_request(client, *, phone="0788123456"):
 
 def _set_beds(client, headers, *, total=1):
     return client.put(
-        "/api/hospital/resources/beds",
+        "/api/admin/beds/rw-chuk",
         headers=headers,
         json={
             "total_beds": total,
@@ -72,6 +76,8 @@ def _set_beds(client, headers, *, total=1):
             "icu_occupied": 0,
             "emergency_total": 0,
             "emergency_occupied": 0,
+            "verified": True,
+            "verification_note": "Verified test resource report",
         },
     )
 
@@ -103,14 +109,73 @@ def test_hospital_staff_can_report_only_their_own_staffing(app, client, admin_he
     )
 
     assert response.status_code == 200
-    assert response.json["medical_staff"]["hospital_id"] == "rw-chuk"
-    assert response.json["medical_staff"]["updated_by"] == "staff@chuk.healthalert.rw"
-    assert response.json["medical_staff"]["last_updated"]
+    assert response.json["report"]["data"]["hospital_id"] == "rw-chuk"
+    assert response.json["report"]["submitted_by"] == "staff@chuk.healthalert.rw"
     resources = staff.get("/api/hospital/resources").json["resources"]
-    assert resources["staff_report"]["doctors_on_duty"] == 8
-    assert resources["staff_report"]["report_status"] == "reported"
+    assert response.json["report"]["status"] == "pending"
+    assert resources["staff_report"]["report_status"] == "not_reported"
+    assert next(
+        row
+        for row in client.get("/api/medical-staff").json["items"]
+        if row["hospital_id"] == "rw-chuk"
+    )["report_status"] == "not_reported"
+    reviewed = client.put(
+        f"/api/admin/resource-reports/medical_staff/{response.json['report']['report_id']}/approve",
+        headers=admin_headers,
+        json={
+            "verified": True,
+            "verification_note": "Confirmed with hospital operations.",
+        },
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json["report"]["status"] == "approved"
+    public_staff = next(
+        row
+        for row in client.get("/api/medical-staff").json["items"]
+        if row["hospital_id"] == "rw-chuk"
+    )
+    assert public_staff["doctors_on_duty"] == 8
+    assert public_staff["total_reported_staff"] == 23
     records = app.extensions["healthalert_store"].read("medical_staff.json")
     assert [record["hospital_id"] for record in records] == ["rw-chuk"]
+    restarted = create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "test-key-not-for-production",
+            "ADMIN_EMAIL": ADMIN_EMAIL,
+            "ADMIN_INITIAL_PASSWORD": ADMIN_PASSWORD,
+            "DATA_DIR": app.config["DATA_DIR"],
+            "SESSION_COOKIE_SECURE": False,
+        }
+    )
+    public_after_restart = restarted.test_client().get(
+        "/api/hospitals/rw-chuk"
+    ).json["resources"]["medical_staff"]
+    assert public_after_restart["doctors_on_duty"] == 8
+    next_report = staff.put(
+        "/api/hospital/resources/medical-staff",
+        headers=staff_headers,
+        json={
+            "doctors_on_duty": 10,
+            "nurses_on_duty": 15,
+            "specialists_on_duty": 2,
+            "departments": [],
+        },
+    )
+    assert next_report.status_code == 200
+    rejected = client.put(
+        f"/api/admin/resource-reports/medical_staff/{next_report.json['report']['report_id']}/reject",
+        headers=admin_headers,
+        json={"reason": "The submitted figures could not be verified."},
+    )
+    assert rejected.status_code == 200
+    assert rejected.json["report"]["status"] == "rejected"
+    public_after_rejection = next(
+        row
+        for row in client.get("/api/medical-staff").json["items"]
+        if row["hospital_id"] == "rw-chuk"
+    )
+    assert public_after_rejection["doctors_on_duty"] == 8
 
 
 def test_patient_bed_request_approval_updates_capacity_and_tracking(app, client, admin_headers):
@@ -120,7 +185,7 @@ def test_patient_bed_request_approval_updates_capacity_and_tracking(app, client,
     staff, staff_headers, _ = _staff_client(
         app, "staff@chuk.healthalert.rw", "rw-chuk"
     )
-    assert _set_beds(staff, staff_headers).status_code == 200
+    assert _set_beds(client, admin_headers).status_code == 200
 
     submitted = _bed_request(client)
     approval = staff.put(
@@ -157,7 +222,10 @@ def test_patient_bed_request_approval_updates_capacity_and_tracking(app, client,
     )
     assert tracked.status_code == 200
     assert tracked.json["request"]["status"] == "Approved"
-    assert tracked.json["request"]["notifications"][0]["type"] == "approved"
+    assert any(
+        row["type"] == "approved"
+        for row in tracked.json["request"]["notifications"]
+    )
     assert "patient_name" not in tracked.json["request"]
     assert "phone" not in tracked.json["request"]
     assert client.get(
@@ -239,7 +307,7 @@ def test_staff_information_request_and_rejection_notify_patient(client, admin_he
     )
     assert [
         item["type"] for item in tracked.json["request"]["notifications"]
-    ] == ["information_requested", "rejected"]
+    ][-2:] == ["information_requested", "rejected"]
 
 
 def test_competing_bed_approvals_cannot_overbook(app, client, admin_headers):
@@ -249,7 +317,7 @@ def test_competing_bed_approvals_cannot_overbook(app, client, admin_headers):
     setup_client, setup_headers, _ = _staff_client(
         app, "staff@chuk.healthalert.rw", "rw-chuk"
     )
-    assert _set_beds(setup_client, setup_headers, total=1).status_code == 200
+    assert _set_beds(client, admin_headers, total=1).status_code == 200
     first = _bed_request(client, phone="0788123456")
     second = _bed_request(client, phone="0788765432")
     request_ids = {
@@ -280,6 +348,162 @@ def test_competing_bed_approvals_cannot_overbook(app, client, admin_headers):
     assert chuk_beds["reserved_beds"] == 1
 
 
+def test_request_and_status_emails_are_sent_after_smtp_acceptance(
+    app, client, admin_headers, monkeypatch
+):
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, _host, _port, timeout):
+            assert timeout == 8
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def starttls(self, *, context):
+            assert context is not None
+
+        def login(self, username, password):
+            assert username == "healthalert@gmail.com"
+            assert password == "test-app-password"
+
+        def send_message(self, message):
+            sent_messages.append(message.get_content())
+            return {}
+
+    monkeypatch.setattr("app.services.notification_delivery.smtplib.SMTP", FakeSMTP)
+    app.config.update(
+        MAIL_SERVER="smtp.gmail.com",
+        MAIL_PORT=587,
+        MAIL_USE_TLS=True,
+        MAIL_USERNAME="healthalert@gmail.com",
+        MAIL_PASSWORD="test-app-password",
+        MAIL_DEFAULT_SENDER="healthalert@gmail.com",
+    )
+    _create_staff(
+        client, admin_headers, email="staff@chuk.healthalert.rw", hospital_id="rw-chuk"
+    )
+    staff, staff_headers, _ = _staff_client(
+        app, "staff@chuk.healthalert.rw", "rw-chuk"
+    )
+    assert _set_beds(client, admin_headers).status_code == 200
+    submitted = _bed_request(client, email="patient@example.com")
+    workflow = app.extensions["healthalert_store"].read("workflow.json")
+    submission_notice = next(
+        row
+        for row in workflow["notifications"]
+        if row["reference_number"] == submitted["reference_number"]
+    )
+    assert submission_notice["channels"]["email"] == "sent"
+    sent_count = len(sent_messages)
+    deliver_notification(
+        app.extensions["healthalert_store"],
+        submission_notice["notification_id"],
+        next(
+            row
+            for row in workflow["requests"]
+            if row["reference_number"] == submitted["reference_number"]
+        ),
+        app.config,
+        "system",
+        channels_to_send=("email",),
+    )
+    assert len(sent_messages) == sent_count
+
+    request_id = next(
+        row["request_id"]
+        for row in staff.get("/api/admin/requests").json["items"]
+        if row["reference_number"] == submitted["reference_number"]
+    )
+    approved = staff.put(
+        f"/api/admin/requests/{request_id}/approve",
+        headers=staff_headers,
+        json={},
+    )
+    assert approved.status_code == 200
+    completed = staff.put(
+        f"/api/admin/requests/{request_id}/status",
+        headers=staff_headers,
+        json={"status": "In Progress"},
+    )
+    assert completed.status_code == 200
+    assert len(sent_messages) == 3
+    assert "Current status: Pending" in sent_messages[0]
+    assert "Current status: Approved" in sent_messages[1]
+    assert "Current status: In Progress" in sent_messages[2]
+
+
+def test_email_delivery_failure_does_not_discard_request(
+    app, client, monkeypatch
+):
+    class FailingSMTP:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def starttls(self, *, context):
+            raise OSError("test connection failure")
+
+    monkeypatch.setattr("app.services.notification_delivery.smtplib.SMTP", FailingSMTP)
+    app.config.update(
+        MAIL_SERVER="smtp.gmail.com",
+        MAIL_PORT=587,
+        MAIL_USE_TLS=True,
+        MAIL_USERNAME="healthalert@gmail.com",
+        MAIL_PASSWORD="test-app-password",
+        MAIL_DEFAULT_SENDER="healthalert@gmail.com",
+    )
+    response = client.post(
+        "/api/requests/beds",
+        headers=_csrf(client),
+        json={
+            "patient_name": "Test Patient",
+            "phone": "0788123456",
+            "email": "patient@example.com",
+            "district": "Nyarugenge",
+            "hospital_id": "rw-chuk",
+            "bed_category": "General",
+            "preferred_date": (date.today() + timedelta(days=2)).isoformat(),
+            "preferred_time": "10:00",
+            "additional_information": "Test request",
+        },
+    )
+    assert response.status_code == 201
+    assert "delivery failed" in response.json["message"].lower()
+    assert response.json["notification_channels"]["email"] == "failed"
+    workflow = app.extensions["healthalert_store"].read("workflow.json")
+    assert any(
+        row["reference_number"] == response.json["request"]["reference_number"]
+        for row in workflow["requests"]
+    )
+
+
+def test_malformed_optional_email_rejects_request(client):
+    response = client.post(
+        "/api/requests/beds",
+        headers=_csrf(client),
+        json={
+            "patient_name": "Test Patient",
+            "phone": "0788123456",
+            "email": "not-an-email",
+            "district": "Nyarugenge",
+            "hospital_id": "rw-chuk",
+            "bed_category": "General",
+            "preferred_date": (date.today() + timedelta(days=2)).isoformat(),
+            "preferred_time": "10:00",
+            "additional_information": "Test request",
+        },
+    )
+    assert response.status_code == 400
+    assert response.json["error"]["code"] == "invalid_email"
 def test_ambulance_approval_tracks_assignment_and_explicit_return(app, client, admin_headers):
     _create_staff(
         client, admin_headers, email="staff@chuk.healthalert.rw", hospital_id="rw-chuk"
@@ -287,15 +511,17 @@ def test_ambulance_approval_tracks_assignment_and_explicit_return(app, client, a
     staff, staff_headers, _ = _staff_client(
         app, "staff@chuk.healthalert.rw", "rw-chuk"
     )
-    fleet = staff.put(
-        "/api/hospital/resources/ambulances",
-        headers=staff_headers,
+    fleet = client.put(
+        "/api/admin/ambulances/rw-chuk",
+        headers=admin_headers,
         json={
             "total_ambulances": 1,
             "available": 1,
             "assigned": 0,
             "responding": 0,
             "maintenance": 0,
+            "verified": True,
+            "verification_note": "Verified test ambulance count",
         },
     )
     assert fleet.status_code == 200
