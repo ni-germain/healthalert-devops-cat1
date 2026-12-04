@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.k8s-secret.env
+.venv
+__pycache__
+.pytest_cache
+.coverage
+htmlcov
+instance
+backups
+docs
+*.py[cod]

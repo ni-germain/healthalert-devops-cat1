@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: healthalert-local-pv
+  labels:
+    app.kubernetes.io/part-of: healthalert
+spec:
+  capacity:
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: healthalert-local
+  local:
+    path: /var/local/healthalert
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - healthalert-control-plane
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: healthalert-data
+  namespace: healthalert
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: healthalert-local
+  resources:
+    requests:
+      storage: 1Gi

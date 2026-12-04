@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}First-aid information{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">First-aid information</span></nav>
+    <span class="eyebrow eyebrow-light">SAFETY INFORMATION</span>
+    <h1>Basic first-aid guidance</h1>
+    <p>Simple, source-linked information for common emergencies. Call 112 or 912 for professional help.</p>
+  </div>
+</section>
+<section class="section section-tint">
+  <div class="container">
+    <div class="section-heading"><span class="eyebrow">GUIDANCE TOPICS</span><h2>Choose a topic</h2><p>Follow the linked guidance and emergency operator's instructions. These summaries are not a diagnosis or substitute for training.</p></div>
+    <div id="first-aid-list" class="first-aid-grid"><div class="loading-card">Loading safety information…</div></div>
+    <p class="medical-disclaimer">If someone is in immediate danger, call <a href="tel:112">112</a> or <a href="tel:912">912</a>. Do not delay emergency assistance to read this page.</p>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>{% endblock %}

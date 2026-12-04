@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}HealthAlert home{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow"><span class="status-dot"></span> Kigali healthcare information</span>
+      <h1>Find care with<br><em>clear, verified information.</em></h1>
+      <p>Search source-linked Kigali hospitals and healthcare providers, review hospital-reported resources, and submit service requests for staff confirmation.</p>
+      <div class="hero-actions">
+        <a class="button button-primary" href="/hospitals">Find hospitals <span aria-hidden="true">→</span></a>
+        <a class="button button-quiet" href="/resources">Check availability</a>
+      </div>
+      <div class="hero-note"><span aria-hidden="true">ⓘ</span> Resource reports appear only when submitted by hospital staff. Requests require hospital confirmation.</div>
+    </div>
+    <div class="hero-visual" aria-label="Health resource information dashboard illustration">
+      <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div>
+      <div class="visual-cross">+</div>
+      <div class="visual-card visual-card-top"><span class="visual-icon">01</span><span><b>Find a facility</b><small>Search Kigali by district</small></span></div>
+      <div class="visual-card visual-card-bottom"><span class="visual-icon green-icon">02</span><span><b>Request a service</b><small>Track hospital responses</small></span></div>
+      <div class="visual-caption">KIGALI · RWANDA</div>
+    </div>
+  </div>
+</section>
+
+<section class="notice-wrap">
+  <div class="container">
+    <div class="source-notice" role="note">
+      <span class="notice-icon" aria-hidden="true">!</span>
+      <div><strong>DIRECTORY SOURCES &amp; INFORMATION STATUS</strong><p>Hospital records link to Ministry of Health sources; additional provider records are identified as MMI listings and are not independently confirmed for current operation or licensure. Resource figures are not estimated.</p></div>
+      <div><a href="https://www.moh.gov.rw/affiliates-teaching-hospitals/hospitals" target="_blank" rel="noopener noreferrer">Ministry source ↗</a><a href="https://www.mmi.gov.rw/partners/private-health-facilities/" target="_blank" rel="noopener noreferrer">MMI source ↗</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="section summary-section" aria-labelledby="summary-heading">
+  <div class="container">
+    <div class="section-heading heading-row"><div><span class="eyebrow">AT A GLANCE</span><h2 id="summary-heading">Kigali healthcare directory</h2><p>Browse verified source records by district, facility type, and reported service.</p></div><span class="data-badge"><span></span> Source-linked records</span></div>
+    <div id="summary-grid" class="summary-grid" aria-live="polite"><div class="loading-card">Loading directory summary…</div></div>
+  </div>
+</section>
+
+<section class="section section-tint">
+  <div class="container">
+    <div class="section-heading"><span class="eyebrow">START HERE</span><h2>What do you need?</h2><p>Choose a service to see its dedicated page and available actions.</p></div>
+    <div class="quick-link-grid">
+      <a class="quick-link-card" href="/hospitals"><span class="quick-link-icon" aria-hidden="true">⌕</span><strong>Find hospitals</strong><span>Search facilities by district, type, or service.</span><span class="quick-link-arrow" aria-hidden="true">→</span></a>
+      <a class="quick-link-card" href="/resources"><span class="quick-link-icon" aria-hidden="true">+</span><strong>Resource availability</strong><span>Review reported beds, staffing, and ambulances.</span><span class="quick-link-arrow" aria-hidden="true">→</span></a>
+      <a class="quick-link-card" href="/requests"><span class="quick-link-icon" aria-hidden="true">↗</span><strong>Request a service</strong><span>Request an appointment, bed, or ambulance response.</span><span class="quick-link-arrow" aria-hidden="true">→</span></a>
+      <a class="quick-link-card" href="/track"><span class="quick-link-icon" aria-hidden="true">◎</span><strong>Track a request</strong><span>Check a request using its reference and phone number.</span><span class="quick-link-arrow" aria-hidden="true">→</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="emergency-home section" aria-labelledby="home-emergency-heading">
+  <div class="container emergency-home-inner">
+    <div><span class="eyebrow">IMMEDIATE EMERGENCY</span><h2 id="home-emergency-heading">Call emergency services directly.</h2><p>Submitting a request here does not dispatch an ambulance. Call <a href="tel:112">112</a> or <a href="tel:912">912</a> and follow the operator’s instructions.</p></div>
+    <div class="hero-actions"><a class="button button-primary" href="/emergency">Emergency help</a><a class="button button-outline" href="/first-aid">First-aid information</a></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>{% endblock %}

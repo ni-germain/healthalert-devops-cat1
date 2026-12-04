@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Hospital requests{% endblock %}
+{% block content %}
+<section class="admin-hero">
+  <div class="container admin-hero-inner">
+    <div><span class="eyebrow eyebrow-light">RESTRICTED HOSPITAL WORKSPACE</span><h1>Hospital request dashboard</h1><p>Review and respond only to requests assigned to your hospital. Ambulance requests do not confirm dispatch or arrival.</p></div>
+  </div>
+</section>
+<section class="section admin-section">
+  <div class="container">
+    <div id="hospital-alert" class="form-alert" role="status" hidden></div>
+    <div class="admin-layout hospital-admin-layout">
+      <aside class="admin-sidebar" aria-label="Hospital workspace navigation">
+        <strong class="sidebar-title">Hospital workspace</strong>
+        <nav class="admin-sidebar-nav">
+          <a href="#hospital-overview">Dashboard overview</a>
+          <a href="#hospital-requests">Incoming requests</a>
+          <a href="/hospital?type=appointments">Appointment requests</a>
+          <a href="/hospital?type=beds">Bed requests</a>
+          <a href="/hospital?type=ambulances">Ambulance requests</a>
+          <a href="#hospital-resource-editor">Beds, staffing and ambulances</a>
+          <a id="hospital-accounts-nav" href="#hospital-account-editor">Staff accounts</a>
+          <a href="#hospital-notifications">Notifications</a>
+          <a href="#hospital-settings">Settings</a>
+        </nav>
+        <button id="hospital-logout" class="button button-outline" type="button">Log out</button>
+      </aside>
+      <div class="admin-workspace">
+    <div id="hospital-overview" class="admin-welcome"><div><span class="eyebrow">AUTHENTICATED WORKSPACE</span><h2 id="hospital-name">Loading hospital…</h2><p id="hospital-account"></p></div><label id="hospital-selector-wrapper" hidden>Hospital<select id="hospital-selector"></select></label></div>
+    <section id="hospital-settings" class="admin-card password-card">
+      <h3>Change password</h3>
+      <form id="password-change-form" class="form-row">
+        <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
+        <label>New password (12+ characters)<input name="new_password" type="password" required minlength="12" autocomplete="new-password"></label>
+        <button class="button button-primary" type="submit">Update password</button>
+      </form>
+    </section>
+    <div id="hospital-requests" class="admin-card-heading request-dashboard-heading"><div><span class="eyebrow">INCOMING PATIENT REQUESTS</span><h2>Request queue</h2><p>Patient details are visible only to authenticated staff at this hospital and platform administrators.</p></div></div>
+    <div class="filters request-filters">
+      <label>Type<select id="request-type-filter"><option value="">All types</option><option value="beds">Beds</option><option value="ambulances">Ambulances</option><option value="appointments">Appointments</option></select></label>
+      <label>Status<select id="request-status-filter"><option value="">All statuses</option><option>Pending</option><option>Under Review</option><option>Approved</option><option>Rejected</option><option>In Progress</option><option>Completed</option><option>Cancelled</option></select></label>
+      <button id="refresh-requests" class="button button-outline" type="button">Refresh</button>
+    </div>
+    <div id="request-list" class="staff-request-list"><div class="loading-card">Loading requests…</div></div>
+    <section class="admin-card notifications-card">
+      <div class="admin-card-heading"><span class="admin-number">IN-APP</span><div><h3>Hospital notifications</h3><p>Decision and patient-update history for this facility.</p></div></div>
+      <div id="hospital-notifications" class="audit-list"></div>
+    </section>
+    <section id="hospital-resource-editor" class="admin-card hospital-resource-editor">
+      <div class="admin-card-heading"><span class="admin-number">LIVE</span><div><h3>Hospital resource report</h3><p>Reports are immediately reflected publicly, with approved reservations overlaid automatically.</p></div></div>
+      <div class="resource-editor-grid">
+        <form id="hospital-beds-form" class="form-stack">
+          <h4>Bed capacity</h4>
+          <div class="form-row"><label>Total beds<input name="total_beds" type="number" min="0" required></label><label>Occupied beds<input name="occupied_beds" type="number" min="0" required></label></div>
+          <div class="form-row"><label>ICU beds<input name="icu_total" type="number" min="0" required></label><label>ICU occupied<input name="icu_occupied" type="number" min="0" required></label></div>
+          <div class="form-row"><label>Emergency beds<input name="emergency_total" type="number" min="0" required></label><label>Emergency occupied<input name="emergency_occupied" type="number" min="0" required></label></div>
+          <button class="button button-primary" type="submit">Save bed report</button>
+        </form>
+        <form id="hospital-ambulance-form" class="form-stack">
+          <h4>Ambulance fleet</h4>
+          <label>Total ambulances<input name="total_ambulances" type="number" min="0" required></label>
+          <div class="form-row"><label>Available<input name="available" type="number" min="0" required></label><label>Assigned<input name="assigned" type="number" min="0" required></label></div>
+          <div class="form-row"><label>Responding<input name="responding" type="number" min="0" required></label><label>Maintenance<input name="maintenance" type="number" min="0" required></label></div>
+          <button class="button button-primary" type="submit">Save ambulance report</button>
+        </form>
+        <form id="hospital-staff-form" class="form-stack">
+          <h4>Medical staff on duty</h4>
+          <div class="form-row"><label>Doctors<input name="doctors_on_duty" type="number" min="0" required></label><label>Nurses<input name="nurses_on_duty" type="number" min="0" required></label></div>
+          <label>Specialists<input name="specialists_on_duty" type="number" min="0" required></label>
+          <p class="form-help">Enter current hospital-confirmed counts. These figures are public and include the report timestamp and account.</p>
+          <button class="button button-primary" type="submit">Save staffing report</button>
+        </form>
+      </div>
+      <form id="appointment-capacity-form" class="form-row appointment-capacity-form">
+        <label>Department/service<input name="department" required maxlength="100"></label>
+        <label>Appointments per time slot<input name="capacity" type="number" min="1" max="100" required></label>
+        <button class="button button-primary" type="submit">Set appointment capacity</button>
+      </form>
+    </section>
+    <section id="hospital-account-editor" class="admin-card" hidden>
+      <div class="admin-card-heading"><span class="admin-number">STAFF</span><div><h3>Create hospital staff account</h3><p>Hospital accounts are restricted to their assigned facility.</p></div></div>
+      <form id="hospital-account-form" class="form-row">
+        <label>Email<input name="email" type="email" required></label>
+        <label>Display name<input name="display_name" maxlength="100" required></label>
+        <label id="account-role-wrapper" hidden>Role<select name="role"><option value="hospital_staff">Hospital Staff</option><option value="hospital_admin">Hospital Administrator</option></select></label>
+        <label id="account-hospital-wrapper" hidden>Hospital<select name="hospital_id" id="account-hospital-select"></select></label>
+        <button class="button button-primary" type="submit">Create staff account</button>
+      </form>
+      <div id="hospital-account-list" class="audit-list"></div>
+    </section>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/hospital.js') }}" defer></script>{% endblock %}

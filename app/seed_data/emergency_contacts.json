@@ -1,0 +1,29 @@
+[
+  {
+    "contact_id": "RW-112",
+    "name": "Rwanda emergency services",
+    "category": "Emergency",
+    "number": "112",
+    "source_url": "https://www.gov.rw/emergency",
+    "source_checked_at": "2026-12-04T13:45:00+02:00",
+    "source_check_attested": true
+  },
+  {
+    "contact_id": "RW-912",
+    "name": "Rwanda ambulance service",
+    "category": "Ambulance",
+    "number": "912",
+    "source_url": "https://www.gov.rw/emergency",
+    "source_checked_at": "2026-12-04T13:45:00+02:00",
+    "source_check_attested": true
+  },
+  {
+    "contact_id": "RW-114",
+    "name": "Rwanda health services",
+    "category": "Health services",
+    "number": "114",
+    "source_url": "https://www.gov.rw/emergency",
+    "source_checked_at": "2026-12-04T13:45:00+02:00",
+    "source_check_attested": true
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "general-response",
+    "category": "General emergency response",
+    "title": "Make the scene safe and get help",
+    "summary": "Use first aid only within your training and call for professional help when someone may be seriously ill or injured.",
+    "steps": [
+      "Check that the scene is safe before approaching. Do not put yourself or others in danger.",
+      "Ask a responsive person for consent before helping. If they are unresponsive, get emergency help.",
+      "Call Rwanda emergency services on 112, or the ambulance service on 912, for a serious emergency.",
+      "Follow the emergency operator's instructions. Use first aid only within your training and keep monitoring the person."
+    ],
+    "source_name": "Rwanda Government emergency directory; American Red Cross first aid steps",
+    "source_url": "https://www.redcross.org/take-a-class/first-aid/performing-first-aid/first-aid-steps",
+    "last_reviewed": "2026-12-04T10:00:00+00:00"
+  },
+  {
+    "id": "bleeding",
+    "category": "Bleeding",
+    "title": "Severe bleeding",
+    "summary": "Life-threatening bleeding needs urgent professional care.",
+    "steps": [
+      "Call 112 or 912, or ask someone nearby to call.",
+      "If safe, use a clean dressing or cloth and apply firm, direct pressure to the wound.",
+      "If blood soaks through, keep the first dressing in place and add another on top.",
+      "Do not remove an embedded object. Keep pressure around it and wait for professional help."
+    ],
+    "source_name": "American Red Cross, Wounds: Symptoms, Types, and First Aid",
+    "source_url": "https://www.redcross.org/take-a-class/resources/learn-first-aid/wounds",
+    "last_reviewed": "2026-12-04T10:00:00+00:00"
+  },
+  {
+    "id": "burns",
+    "category": "Burns",
+    "title": "Thermal burns",
+    "summary": "Cool a thermal burn promptly and seek professional care for serious burns.",
+    "steps": [
+      "Move away from the heat source only if it is safe, and call 112 or 912 for a serious burn.",
+      "Cool the burn with clean, cool running water for at least 15 minutes when available.",
+      "Do not use ice, butter, oils, or creams. Do not pull away clothing stuck to the burn.",
+      "Seek urgent care for a large or deep burn, or burns affecting the face, hands, feet, or genitals."
+    ],
+    "source_name": "American Red Cross, Burns: Types, Symptoms, and How To Help",
+    "source_url": "https://www.redcross.org/take-a-class/resources/learn-first-aid/burns",
+    "last_reviewed": "2026-12-04T10:00:00+00:00"
+  },
+  {
+    "id": "choking",
+    "category": "Choking",
+    "title": "Choking",
+    "summary": "A person who cannot speak, breathe, or cough forcefully needs immediate help.",
+    "steps": [
+      "Call 112 or 912, or direct someone else to call.",
+      "If the person can cough forcefully, encourage them to keep coughing and watch closely.",
+      "For severe choking, use first-aid techniques only if you are trained, and follow the emergency operator's instructions.",
+      "If the person becomes unresponsive, lower them safely and follow the operator's CPR instructions."
+    ],
+    "source_name": "American Red Cross, First Aid Steps",
+    "source_url": "https://www.redcross.org/take-a-class/first-aid/performing-first-aid/first-aid-steps",
+    "last_reviewed": "2026-12-04T10:00:00+00:00"
+  },
+  {
+    "id": "unconsciousness",
+    "category": "Unconsciousness",
+    "title": "Unresponsive person",
+    "summary": "Unresponsiveness or abnormal breathing is an emergency.",
+    "steps": [
+      "Check for danger, then check whether the person responds and is breathing normally.",
+      "Call 112 or 912 and ask someone to bring an automated external defibrillator (AED) if available.",
+      "If they are not breathing normally, begin CPR only to the level of your training and follow the operator's instructions.",
+      "If they are breathing normally, keep monitoring them. Do not give food or drink."
+    ],
+    "source_name": "American Red Cross, First Aid Steps",
+    "source_url": "https://www.redcross.org/take-a-class/first-aid/performing-first-aid/first-aid-steps",
+    "last_reviewed": "2026-12-04T10:00:00+00:00"
+  },
+  {
+    "id": "road-accident",
+    "category": "Road accidents",
+    "title": "Road traffic incident",
+    "summary": "Protect people from further danger while waiting for emergency responders.",
+    "steps": [
+      "Stop at a safe distance. Do not enter traffic or approach fire, fuel, or unstable vehicles.",
+      "Call 112, or 912 for an ambulance, and report the location and visible hazards.",
+      "Do not move an injured person unless there is immediate danger and it is safe to do so.",
+      "Offer reassurance and follow instructions from the emergency operator until responders arrive."
+    ],
+    "source_name": "Rwanda Government emergency directory; American Red Cross first aid steps",
+    "source_url": "https://www.gov.rw/emergency",
+    "last_reviewed": "2026-12-04T10:00:00+00:00"
+  }
+]

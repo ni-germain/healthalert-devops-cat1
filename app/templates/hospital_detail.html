@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Facility details{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/hospitals">Find hospitals</a><span aria-hidden="true">/</span><span aria-current="page">Facility details</span></nav>
+    <span class="eyebrow eyebrow-light">PUBLIC FACILITY PROFILE</span>
+    <h1 id="facility-name">Loading facility information…</h1>
+    <p id="facility-subtitle">Loading source-linked profile and hospital-reported resources.</p>
+  </div>
+</section>
+<section class="section section-tint">
+  <div id="facility-detail" class="container facility-detail" data-hospital-id="{{ hospital_id }}">
+    <div id="facility-error" class="form-alert error" role="alert" hidden></div>
+    <div id="facility-profile" class="facility-profile-grid">
+      <section class="admin-card">
+        <div class="section-heading"><span class="eyebrow">VERIFIED PUBLIC PROFILE</span><h2>Facility information</h2></div>
+        <div id="facility-fields"><div class="loading-row">Loading verified details…</div></div>
+        <div id="facility-sources" class="facility-sources"></div>
+      </section>
+      <section class="admin-card">
+        <div class="section-heading"><span class="eyebrow">LATEST HOSPITAL REPORT</span><h2>Resource information</h2><p>Unknown figures remain “Not reported.”</p></div>
+        <div id="facility-resources"><div class="loading-row">Loading resource reports…</div></div>
+      </section>
+    </div>
+    <div class="facility-actions">
+      <a class="button button-primary" data-service-link="appointments" href="/requests?type=appointments">Request appointment</a>
+      <a class="button button-outline" data-service-link="beds" href="/requests?type=beds">Request a bed</a>
+      <a class="button button-outline" data-service-link="ambulances" href="/requests?type=ambulances">Request ambulance response</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/hospital_detail.js') }}" defer></script>{% endblock %}

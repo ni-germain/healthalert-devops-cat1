@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Find hospitals and facilities{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Find hospitals</span></nav>
+    <span class="eyebrow eyebrow-light">KIGALI FACILITY DIRECTORY</span>
+    <h1>Find hospitals and healthcare providers</h1>
+    <p>Search source-linked records in Gasabo, Kicukiro, and Nyarugenge. Each listing shows its source and verification limits.</p>
+  </div>
+</section>
+<section class="section section-tint" aria-labelledby="hospitals-heading">
+  <div class="container">
+    <div class="section-heading heading-row"><div><span class="eyebrow">FACILITY DIRECTORY</span><h2 id="hospitals-heading">Choose a facility</h2><p>Missing contact, service, or location details are shown as unavailable rather than inferred.</p></div><span id="hospital-count" class="count-label" aria-live="polite"></span></div>
+    <div class="filters directory-filters">
+      <label class="search-field"><span class="sr-only">Search facilities</span><span aria-hidden="true">⌕</span><input id="hospital-search" type="search" placeholder="Search by name, location, or service" autocomplete="off"></label>
+      <label><span class="sr-only">Filter by district</span><select id="district-filter"><option value="">All districts</option><option>Gasabo</option><option>Kicukiro</option><option>Nyarugenge</option></select></label>
+      <label><span class="sr-only">Filter by facility type</span><select id="facility-type-filter"><option value="">All facility types</option></select></label>
+      <label><span class="sr-only">Filter by medical service</span><select id="service-filter"><option value="">All reported services</option></select></label>
+    </div>
+    <div id="hospital-list" class="hospital-grid" aria-live="polite"><div class="loading-card">Loading directory…</div></div>
+    <p id="hospital-error" class="inline-error" hidden></p>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>{% endblock %}

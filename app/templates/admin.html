@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+<section class="admin-hero">
+  <div class="container admin-hero-inner">
+    <div><span class="eyebrow eyebrow-light">DIRECTORY MANAGEMENT</span><h1>Administrator workspace</h1><p>Only publish facility details checked against an official source. Do not add estimated capacity, staffing, or dispatch status.</p></div>
+    <a class="button button-light" href="/">← Public directory</a>
+  </div>
+</section>
+<section class="section admin-section">
+  <div class="container admin-container">
+    <div id="admin-alert" class="form-alert" role="status" hidden></div>
+    <section id="login-panel" class="login-panel">
+      <div class="login-intro"><span class="login-icon">H</span><span class="eyebrow">RESTRICTED ACCESS</span><h2>Sign in to manage records</h2><p>Administrator credentials are configured by the operator. There is no default password.</p></div>
+      <form id="login-form" class="form-stack">
+        <label>Administrator email<input name="email" type="email" required autocomplete="username"></label>
+        <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="button button-primary" type="submit">Sign in securely <span aria-hidden="true">→</span></button>
+        <a class="text-link" href="/reset-password">Use a password reset token</a>
+      </form>
+    </section>
+    <section id="dashboard-panel" hidden>
+      <div class="admin-layout">
+        <aside class="admin-sidebar" aria-label="Administration navigation">
+          <strong class="sidebar-title">Platform management</strong>
+          <nav class="admin-sidebar-nav">
+            <a href="#admin-dashboard">Dashboard overview</a>
+            <a href="#admin-hospitals">Hospital management</a>
+            <a href="#admin-hospital-add">Add a facility</a>
+            <a href="#admin-beds">Bed management</a>
+            <a href="#admin-staff">Doctors and staff</a>
+            <a href="#admin-ambulances">Ambulance management</a>
+            <span class="sidebar-label">Request management</span>
+            <a href="/hospital?type=appointments">Appointment requests</a>
+            <a href="/hospital?type=beds">Bed requests</a>
+            <a href="/hospital?type=ambulances">Ambulance requests</a>
+            <a href="/hospital">Patient request queue</a>
+            <a href="/hospital#hospital-notifications">Notifications</a>
+            <a href="#admin-accounts">Staff and accounts</a>
+            <a href="#admin-emergency-contacts">Emergency contacts</a>
+            <a href="#admin-first-aid">First-aid content</a>
+            <a href="#admin-audit">Reports and activity logs</a>
+            <a href="#admin-settings">Settings</a>
+          </nav>
+          <button id="admin-sidebar-logout" class="button button-outline" type="button">Log out</button>
+        </aside>
+        <div class="admin-workspace">
+          <div id="admin-dashboard" class="admin-welcome"><div><span class="eyebrow">SIGNED IN</span><h2>Platform overview</h2><p id="signed-in-user"></p></div><div class="admin-header-actions"><a class="button button-outline" href="/hospital">Open request workspace →</a><button id="logout-button" class="button button-outline" type="button">Sign out</button></div></div>
+          <div id="admin-metrics" class="admin-metric-grid" aria-live="polite">
+            <div class="admin-metric-card"><span>Registered hospitals</span><strong id="metric-hospitals">Loading…</strong></div>
+            <div class="admin-metric-card"><span>Total facilities</span><strong id="metric-facilities">Loading…</strong></div>
+            <div class="admin-metric-card"><span>Reported beds</span><strong id="metric-beds">Loading…</strong></div>
+            <div class="admin-metric-card"><span>Available beds</span><strong id="metric-available-beds">Loading…</strong></div>
+            <div class="admin-metric-card"><span>Staff reported on duty</span><strong id="metric-staff">Loading…</strong></div>
+            <div class="admin-metric-card"><span>Available ambulances</span><strong id="metric-ambulances">Loading…</strong></div>
+            <div class="admin-metric-card"><span>Pending requests</span><strong id="metric-pending">Loading…</strong></div>
+            <div class="admin-metric-card"><span>Approved requests</span><strong id="metric-approved">Loading…</strong></div>
+          </div>
+          <section id="admin-settings" class="admin-card password-card">
+            <h3>Change password</h3>
+            <form id="password-change-form" class="form-row">
+              <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
+              <label>New password (12+ characters)<input name="new_password" type="password" required minlength="12" autocomplete="new-password"></label>
+              <button class="button button-primary" type="submit">Update password</button>
+            </form>
+          </section>
+          <div class="admin-warning"><strong>Source policy:</strong> Every facility update requires an official HTTPS source and an operator confirmation that the source was checked. Contact numbers need their own official source. Never enter patient information or unverified availability figures.</div>
+      <div class="admin-grid">
+        <section id="admin-hospitals" class="admin-card">
+          <div class="admin-card-heading"><span class="admin-number">01</span><div><h3>Update facility details</h3><p>Verify every field against the official source before saving.</p></div></div>
+          <form id="hospital-edit-form" class="form-stack">
+            <label>Facility<select name="hospital_id" id="edit-hospital-select" required></select></label>
+            <label>Official facility name<input name="name" required maxlength="120"></label>
+            <div class="form-row"><label>District<select name="district" required><option>Gasabo</option><option>Kicukiro</option><option>Nyarugenge</option></select></label><label>Facility type<input name="facility_type" required maxlength="80"></label></div>
+            <div class="form-row"><label>Sector<input name="sector" required maxlength="80"></label><label>Cell<input name="cell" required maxlength="80"></label></div>
+            <label>Official facility website<input name="website" type="url" placeholder="https://…"></label>
+            <label>Source verifying the facility and location<input name="source_url" type="url" required placeholder="https://…"></label>
+            <label>Services (one per line)<textarea name="services" rows="3"></textarea></label>
+            <label>Official services source<input name="services_source_url" type="url" placeholder="https://…"></label>
+            <div class="form-row"><label>Operating information<input name="operating_status" maxlength="100" placeholder="Leave blank if not reported"></label><label>Operating information source<input name="operating_status_source_url" type="url" placeholder="https://…"></label></div>
+            <div class="form-row"><label>Public telephone (optional)<input name="contact_phone" inputmode="tel"></label><label>Telephone label<input name="contact_label" maxlength="80" placeholder="Admissions, emergency, etc."></label></div>
+            <label>Official source for telephone<input name="contact_source_url" type="url" placeholder="https://…"></label>
+            <label class="check-label"><input name="source_checked" type="checkbox" required> I checked the official source and confirmed these details</label>
+            <button class="button button-primary" type="submit">Save verified facility</button>
+          </form>
+        </section>
+        <section id="admin-hospital-add" class="admin-card">
+          <div class="admin-card-heading"><span class="admin-number">02</span><div><h3>Add a facility</h3><p>New records are accepted only with an official source.</p></div></div>
+          <form id="hospital-add-form" class="form-stack">
+            <label>Official facility name<input name="name" required maxlength="120"></label>
+            <div class="form-row"><label>District<select name="district" required><option>Gasabo</option><option>Kicukiro</option><option>Nyarugenge</option></select></label><label>Facility type<input name="facility_type" required maxlength="80"></label></div>
+            <div class="form-row"><label>Sector<input name="sector" required maxlength="80"></label><label>Cell<input name="cell" required maxlength="80"></label></div>
+            <label>Official facility website<input name="website" type="url" placeholder="https://…"></label>
+            <label>Source verifying the facility and location<input name="source_url" type="url" required placeholder="https://…"></label>
+            <label>Services (one per line)<textarea name="services" rows="3"></textarea></label>
+            <label>Official services source<input name="services_source_url" type="url" placeholder="https://…"></label>
+            <div class="form-row"><label>Operating information<input name="operating_status" maxlength="100" placeholder="Leave blank if not reported"></label><label>Operating information source<input name="operating_status_source_url" type="url" placeholder="https://…"></label></div>
+            <div class="form-row"><label>Public telephone (optional)<input name="contact_phone" inputmode="tel"></label><label>Telephone label<input name="contact_label" maxlength="80"></label></div>
+            <label>Official source for telephone<input name="contact_source_url" type="url" placeholder="https://…"></label>
+            <label class="check-label"><input name="source_checked" type="checkbox" required> I checked the official source and confirmed these details</label>
+            <button class="button button-primary" type="submit">Add verified facility</button>
+          </form>
+        </section>
+        <section id="admin-beds" class="admin-card">
+          <div class="admin-card-heading"><span class="admin-number">03</span><div><h3>Update bed availability</h3><p>Available beds are calculated from total minus occupied.</p></div></div>
+          <form id="beds-form" class="form-stack">
+            <label>Hospital<select name="hospital_id" class="hospital-select" required></select></label>
+            <div class="form-row"><label>Total beds<input name="total_beds" type="number" min="0" required></label><label>Occupied beds<input name="occupied_beds" type="number" min="0" required></label></div>
+            <div class="form-row"><label>ICU beds<input name="icu_total" type="number" min="0" required></label><label>ICU occupied<input name="icu_occupied" type="number" min="0" required></label></div>
+            <div class="form-row"><label>Emergency beds<input name="emergency_total" type="number" min="0" required></label><label>Emergency occupied<input name="emergency_occupied" type="number" min="0" required></label></div>
+            <button class="button button-primary" type="submit">Save bed report</button>
+          </form>
+        </section>
+        <section id="admin-staff" class="admin-card">
+          <div class="admin-card-heading"><span class="admin-number">04</span><div><h3>Update medical staff</h3><p>Report counts only; never enter staff personal information.</p></div></div>
+          <form id="staff-form" class="form-stack">
+            <label>Hospital<select name="hospital_id" class="hospital-select" required></select></label>
+            <div class="form-row"><label>Doctors on duty<input name="doctors_on_duty" type="number" min="0" required></label><label>Nurses on duty<input name="nurses_on_duty" type="number" min="0" required></label></div>
+            <label>Specialists on duty<input name="specialists_on_duty" type="number" min="0" required></label>
+            <label>Departments (one per line: name | doctors | nurses | specialists)<textarea name="departments" rows="4"></textarea></label>
+            <button class="button button-primary" type="submit">Save staffing report</button>
+          </form>
+        </section>
+        <section id="admin-ambulances" class="admin-card">
+          <div class="admin-card-heading"><span class="admin-number">05</span><div><h3>Update ambulance availability</h3><p>Status totals must add up to the total fleet.</p></div></div>
+          <form id="ambulance-form" class="form-stack">
+            <label>Hospital<select name="hospital_id" class="hospital-select" required></select></label>
+            <label>Total ambulances<input name="total_ambulances" type="number" min="0" required></label>
+            <div class="form-row"><label>Available<input name="available" type="number" min="0" required></label><label>Assigned<input name="assigned" type="number" min="0" required></label></div>
+            <div class="form-row"><label>Responding<input name="responding" type="number" min="0" required></label><label>Under maintenance<input name="maintenance" type="number" min="0" required></label></div>
+            <button class="button button-primary" type="submit">Save ambulance report</button>
+          </form>
+        </section>
+        <section id="admin-accounts" class="admin-card">
+          <div class="admin-card-heading"><span class="admin-number">08</span><div><h3>Create hospital account</h3><p>Hospital accounts are restricted to one registered facility.</p></div></div>
+          <form id="platform-account-form" class="form-stack">
+            <label>Email<input name="email" type="email" required></label>
+            <label>Display name<input name="display_name" maxlength="100" required></label>
+            <div class="form-row"><label>Role<select name="role"><option value="hospital_admin">Hospital Administrator</option><option value="hospital_staff">Hospital Staff</option></select></label><label>Hospital<select name="hospital_id" id="account-hospital-select" required></select></label></div>
+            <label>Initial password (leave blank to generate a one-time temporary password)<input name="password" type="password" minlength="12" autocomplete="new-password"></label>
+            <button class="button button-primary" type="submit">Create account</button>
+          </form>
+          <div id="platform-account-list" class="audit-list">Loading hospital accounts…</div>
+        </section>
+        <section id="admin-emergency-contacts" class="admin-card">
+          <div class="admin-card-heading"><span class="admin-number">06</span><div><h3>Add emergency contact</h3><p>Only add official numbers with a verifiable source.</p></div></div>
+          <form id="contact-form" class="form-stack">
+            <label>Contact name<input name="name" required maxlength="100"></label>
+            <div class="form-row"><label>Category<input name="category" required maxlength="80"></label><label>Telephone number<input name="number" required inputmode="tel"></label></div>
+            <label>Official HTTPS source<input name="source_url" type="url" required placeholder="https://…"></label>
+            <label class="check-label"><input name="source_checked" type="checkbox" required> I checked the official source and confirmed this number</label>
+            <button class="button button-primary" type="submit">Add verified contact</button>
+          </form>
+        </section>
+        <section id="admin-first-aid" class="admin-card">
+          <div class="admin-card-heading"><span class="admin-number">07</span><div><h3>Review first-aid article</h3><p>Keep source attribution and safety warnings intact.</p></div></div>
+          <form id="first-aid-form" class="form-stack">
+            <label>Article<select name="article_id" id="first-aid-select" required></select></label>
+            <label>Title<input name="title" required maxlength="100"></label>
+            <label>Summary<textarea name="summary" required maxlength="300" rows="2"></textarea></label>
+            <label>Steps (one per line)<textarea name="steps" required rows="5"></textarea></label>
+            <button class="button button-primary" type="submit">Save article review</button>
+          </form>
+        </section>
+      </div>
+          <section id="admin-audit" class="admin-card audit-card"><div class="admin-card-heading"><span class="admin-number">LOG</span><div><h3>Recent audit events</h3><p>Administrator changes, without credentials or passwords.</p></div></div><div id="audit-list" class="audit-list">Loading audit history…</div></section>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>{% endblock %}

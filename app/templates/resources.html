@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Resource availability{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Resource availability</span></nav>
+    <span class="eyebrow eyebrow-light">HOSPITAL-REPORTED INFORMATION</span>
+    <h1>Resource availability</h1>
+    <p>Availability is shown only when a hospital has submitted a report. “Not reported” does not mean zero capacity.</p>
+  </div>
+</section>
+<section class="section" aria-labelledby="resources-heading">
+  <div class="container">
+    <div class="section-heading"><span class="eyebrow">FILTER REPORTS</span><h2 id="resources-heading">Select a district or hospital</h2></div>
+    <div class="filters resource-filters">
+      <label>District<select id="resource-district-filter"><option value="">All districts</option><option>Gasabo</option><option>Kicukiro</option><option>Nyarugenge</option></select></label>
+      <label>Hospital<select id="resource-hospital-filter"><option value="">All hospitals</option></select></label>
+    </div>
+    <div class="resource-layout resource-page-layout">
+      <section class="resource-panel" aria-labelledby="beds-heading">
+        <div class="panel-heading"><div><span class="panel-kicker">BED CAPACITY</span><h3 id="beds-heading">Beds</h3></div></div>
+        <div id="beds-list" class="stack-list"><div class="loading-row">Loading bed reports…</div></div>
+      </section>
+      <section class="resource-panel" aria-labelledby="staff-heading">
+        <div class="panel-heading"><div><span class="panel-kicker">CARE TEAM</span><h3 id="staff-heading">Doctors and nurses</h3></div></div>
+        <div id="staff-list" class="stack-list"><div class="loading-row">Loading staffing reports…</div></div>
+      </section>
+      <section class="resource-panel" aria-labelledby="ambulances-heading">
+        <div class="panel-heading"><div><span class="panel-kicker">EMERGENCY RESPONSE</span><h3 id="ambulances-heading">Ambulances</h3></div></div>
+        <div id="ambulance-list" class="stack-list"><div class="loading-row">Loading ambulance reports…</div></div>
+      </section>
+    </div>
+  </div>
+</section>
+<section class="section section-tint" aria-labelledby="appointment-availability-heading">
+  <div class="container availability-check">
+    <div class="section-heading"><span class="eyebrow">APPOINTMENT CAPACITY</span><h2 id="appointment-availability-heading">Check a time slot</h2><p>Slot availability is displayed only when the hospital has configured appointment capacity.</p></div>
+    <form id="appointment-availability-form" class="availability-form form-stack availability-check-form">
+      <label>Hospital<select name="hospital_id" id="availability-hospital" required><option value="">Select hospital</option></select></label>
+      <label>Department/service<input name="department" required maxlength="100"></label>
+      <div class="form-row"><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time" required></label></div>
+      <button class="button button-outline" type="submit">Check slot</button>
+      <p id="appointment-availability-result" class="availability-result" aria-live="polite">Availability is shown only when the hospital has configured capacity.</p>
+    </form>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>{% endblock %}

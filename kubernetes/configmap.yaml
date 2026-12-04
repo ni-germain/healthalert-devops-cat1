@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: healthalert-config
+  namespace: healthalert
+data:
+  DATA_DIR: /data
+  SESSION_COOKIE_SECURE: "false"

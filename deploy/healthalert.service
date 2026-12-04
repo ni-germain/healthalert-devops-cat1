@@ -1,0 +1,23 @@
+[Unit]
+Description=HealthAlert local demonstration API
+After=network.target
+
+[Service]
+Type=simple
+User=healthalert
+Group=healthalert
+WorkingDirectory=/opt/healthalert
+EnvironmentFile=/etc/healthalert/healthalert.env
+ExecStart=/opt/healthalert/.venv/bin/gunicorn --workers=2 --threads=4 --timeout=30 --bind=127.0.0.1:5000 run:app
+Restart=on-failure
+RestartSec=3
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/healthalert/data
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

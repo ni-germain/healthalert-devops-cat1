@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Emergency help{% endblock %}
+{% block content %}
+<section class="page-hero page-hero-emergency">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Emergency help</span></nav>
+    <span class="eyebrow eyebrow-light">IMMEDIATE DANGER</span>
+    <h1>Call emergency services directly.</h1>
+    <p>For a real emergency, call a verified emergency number and follow the operator's instructions. Do not wait for a HealthAlert request response.</p>
+  </div>
+</section>
+<section class="section emergency-page-section">
+  <div class="container">
+    <div class="emergency-page-grid">
+      <section>
+        <div class="section-heading"><span class="eyebrow">VERIFIED CONTACTS</span><h2>Emergency numbers</h2><p>Contact details are linked to the Rwanda Government emergency directory.</p></div>
+        <div id="emergency-contacts" class="emergency-contact-list"><div class="loading-row">Loading verified contacts…</div></div>
+        <a class="source-link source-link-light" href="https://www.gov.rw/emergency" target="_blank" rel="noopener noreferrer">Source: Rwanda Government emergency directory ↗</a>
+      </section>
+      <aside class="emergency-instructions">
+        <span class="aside-icon" aria-hidden="true">!</span>
+        <h2>While you wait</h2>
+        <ul>
+          <li>Give the call handler your exact location and a callback number.</li>
+          <li>Describe what happened and how many people need help.</li>
+          <li>Follow the operator's instructions and keep the phone available.</li>
+          <li>Do not move a seriously injured person unless there is immediate danger.</li>
+        </ul>
+        <p>HealthAlert is an information and request platform. An online ambulance request does not automatically dispatch a vehicle.</p>
+      </aside>
+    </div>
+    <div class="emergency-next-steps">
+      <a class="button button-primary" href="/requests?type=ambulances">Submit a non-dispatch ambulance request</a>
+      <a class="button button-outline" href="/first-aid">Read first-aid information</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>{% endblock %}

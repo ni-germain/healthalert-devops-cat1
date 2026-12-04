@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c50">
+  <meta name="description" content="Search source-linked Kigali hospitals and healthcare providers by district, facility type, and reported service.">
+  <title>{% block title %}HealthAlert{% endblock %} · Kigali healthcare directory</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="HealthAlert home">
+        <span class="brand-mark" aria-hidden="true">+</span>
+        <span>Health<span class="brand-accent">Alert</span><small>Kigali healthcare directory</small></span>
+      </a>
+      {% if request.path in ["/admin", "/hospital", "/reset-password"] %}
+        <nav class="portal-nav" aria-label="Portal navigation"><a href="/">← Public website</a></nav>
+      {% else %}
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
+        <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
+          <a href="/" {% if request.path == "/" %}aria-current="page"{% endif %}>Home</a>
+          <a href="/hospitals" {% if request.path.startswith("/hospitals") %}aria-current="page"{% endif %}>Find hospitals</a>
+          <a href="/resources" {% if request.path == "/resources" %}aria-current="page"{% endif %}>Availability</a>
+          <a href="/requests" {% if request.path == "/requests" %}aria-current="page"{% endif %}>Request services</a>
+          <a href="/track" {% if request.path == "/track" %}aria-current="page"{% endif %}>Track request</a>
+          <a href="/emergency" {% if request.path == "/emergency" %}aria-current="page"{% endif %}>Emergency</a>
+          <a href="/first-aid" {% if request.path == "/first-aid" %}aria-current="page"{% endif %}>First aid</a>
+          <a class="nav-admin" href="/admin">Staff portal</a>
+        </nav>
+      {% endif %}
+    </div>
+  </header>
+  <main id="main-content">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true">+</span><span>HealthAlert<small>Kigali healthcare directory</small></span></a>
+        <p>A source-linked directory of Kigali hospitals and healthcare providers.</p>
+      </div>
+      <div>
+        <strong>Important</strong>
+        <p>Resource figures appear only when reported by hospital staff. Submitting a request does not dispatch an ambulance or replace professional medical advice.</p>
+      </div>
+      <div>
+        <strong>Emergency contacts</strong>
+        <p>For a real emergency, call <a href="tel:112">112</a> or ambulance services at <a href="tel:912">912</a>. <a href="https://www.gov.rw/emergency" target="_blank" rel="noopener noreferrer">Verify contacts on Rwanda Government</a>.</p>
+      </div>
+    </div>
+    <div class="container footer-bottom"><span>© 2026 HealthAlert · Kigali healthcare directory</span><span>Verify current information with official facilities</span></div>
+  </footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

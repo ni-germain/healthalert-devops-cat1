@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Track My Request{% endblock %}
+{% block content %}
+<section class="admin-hero">
+  <div class="container admin-hero-inner">
+    <div><span class="eyebrow eyebrow-light">PRIVATE REQUEST TRACKING</span><h1>Track My Request</h1><p>Enter the reference number and the same phone number used when you submitted the request.</p></div>
+    <a class="button button-light" href="/requests">Request a service</a>
+  </div>
+</section>
+<section class="section admin-section">
+  <div class="container track-container">
+    <form id="track-form" class="login-panel form-stack">
+      <label>Request reference<input name="reference_number" required autocomplete="off" placeholder="HA-…"></label>
+      <label>Submission phone number<input name="phone" required inputmode="tel" autocomplete="tel"></label>
+      <button class="button button-primary" type="submit">Check request status</button>
+    </form>
+    <div id="track-alert" class="form-alert" role="status" hidden></div>
+    <section id="tracking-result" class="admin-card tracking-result" hidden>
+      <div class="admin-card-heading"><span class="admin-number">STATUS</span><div><h2 id="tracking-title">Request status</h2><p id="tracking-subtitle"></p></div></div>
+      <div id="tracking-details" class="tracking-details"></div>
+      <div><h3>Hospital updates</h3><div id="notification-history" class="audit-list"></div></div>
+      <button id="cancel-request" class="button button-outline" type="button" hidden>Cancel request</button>
+    </section>
+    <p class="medical-disclaimer">Tracking information is limited to this reference and verified phone number. Do not send sensitive medical records through this public page. For emergencies, call 112 or 912.</p>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/track.js') }}" defer></script>{% endblock %}

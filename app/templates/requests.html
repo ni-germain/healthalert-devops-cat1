@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Request healthcare services{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Request a service</span></nav>
+    <span class="eyebrow eyebrow-light">HOSPITAL SERVICE REQUESTS</span>
+    <h1>Request healthcare services</h1>
+    <p>Choose an appointment, bed, or ambulance request. Each request is sent to authorised staff and remains unconfirmed until the hospital responds.</p>
+  </div>
+</section>
+<section id="service-requests" class="section section-tint">
+  <div class="container">
+    <div class="section-heading heading-row">
+      <div><span class="eyebrow">SELECT A SERVICE</span><h2>Submit a request</h2><p>Keep the reference number shown after submission to track the response.</p></div>
+      <a class="button button-outline" href="/track">Track My Request →</a>
+    </div>
+    <div id="request-result" class="form-alert" role="status" hidden></div>
+    <div class="request-type-grid">
+      <section id="bed-request" class="request-card">
+        <h3>Hospital bed request</h3>
+        <p>Request one General, Emergency, or ICU bed. The hospital confirms availability.</p>
+        <form id="bed-request-form" class="form-stack">
+          <label>Patient name<input name="patient_name" required maxlength="100" autocomplete="name"></label>
+          <div class="form-row"><label>Phone<input name="phone" required inputmode="tel" autocomplete="tel"></label><label>Email for optional updates<input name="email" type="email" autocomplete="email"></label></div>
+          <label>District<select name="district" class="request-district" required><option value="">Select district</option><option>Gasabo</option><option>Kicukiro</option><option>Nyarugenge</option></select></label>
+          <label>Hospital<select name="hospital_id" class="request-hospital" required><option value="">Select hospital</option></select></label>
+          <div class="form-row"><label>Bed category<select name="bed_category" required><option>General</option><option>Emergency</option><option>ICU</option></select></label><label>Preferred date<input name="preferred_date" type="date" required></label></div>
+          <label>Preferred time<input name="preferred_time" type="time" required></label>
+          <label>Additional information (optional)<textarea name="additional_information" maxlength="1000" rows="3"></textarea></label>
+          <button class="button button-primary" type="submit">Submit bed request</button>
+        </form>
+      </section>
+      <section id="ambulance-request" class="request-card">
+        <h3>Ambulance request</h3>
+        <p class="urgent-note"><strong>Important:</strong> Submitting this form does not dispatch an ambulance. Call <a href="tel:112">112</a> or <a href="tel:912">912</a> for immediate emergencies. Dispatch requires confirmation by authorised hospital staff and operational coordination.</p>
+        <form id="ambulance-request-form" class="form-stack">
+          <label>Patient/contact person's name<input name="patient_name" required maxlength="100" autocomplete="name"></label>
+          <div class="form-row"><label>Phone<input name="phone" required inputmode="tel" autocomplete="tel"></label><label>Email for optional updates<input name="email" type="email" autocomplete="email"></label></div>
+          <label>District<select name="district" class="request-district" required><option value="">Select district</option><option>Gasabo</option><option>Kicukiro</option><option>Nyarugenge</option></select></label>
+          <label>Destination hospital, if known<select name="hospital_id" class="request-hospital"><option value="">Not known / not selected</option></select></label>
+          <label>Current location<input name="current_location" required maxlength="300" autocomplete="street-address"></label>
+          <label>Emergency description<textarea name="emergency_description" required maxlength="1000" rows="3"></textarea></label>
+          <label>People requiring assistance<input name="people_count" type="number" min="1" max="50" value="1" required></label>
+          <button class="button button-primary" type="submit">Send ambulance request</button>
+        </form>
+      </section>
+      <section id="appointment-request" class="request-card">
+        <h3>Appointment request</h3>
+        <p>Request an appointment with a hospital department. The hospital will confirm or suggest another time.</p>
+        <form id="appointment-request-form" class="form-stack">
+          <label>Patient name<input name="patient_name" required maxlength="100" autocomplete="name"></label>
+          <div class="form-row"><label>Phone<input name="phone" required inputmode="tel" autocomplete="tel"></label><label>Email for optional updates<input name="email" type="email" autocomplete="email"></label></div>
+          <label>District<select name="district" class="request-district" required><option value="">Select district</option><option>Gasabo</option><option>Kicukiro</option><option>Nyarugenge</option></select></label>
+          <label>Hospital or provider<select name="hospital_id" class="request-hospital" required><option value="">Select facility</option></select></label>
+          <label>Department or service<input name="department" required maxlength="100"></label>
+          <div class="form-row"><label>Preferred date<input name="preferred_date" type="date" required></label><label>Preferred time<input name="preferred_time" type="time" required></label></div>
+          <label>Reason for appointment<textarea name="reason" required maxlength="1000" rows="3"></textarea></label>
+          <button class="button button-primary" type="submit">Submit appointment request</button>
+        </form>
+      </section>
+    </div>
+    <p class="medical-disclaimer">Do not use this form for a life-threatening emergency. Call 112 or 912.</p>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>{% endblock %}
