@@ -9,8 +9,19 @@ if [[ ! -f .env || ! -f requirements.txt || ! -f run.py ]]; then
     echo "Run this script from the HealthAlert project root with a configured .env." >&2
     exit 1
 fi
-if ! grep -Eq '^SECRET_KEY=.+$' .env || ! grep -Eq "^ADMIN_EMAIL=.+$" .env || ! grep -Eq "^ADMIN_INITIAL_PASSWORD=.+$" .env; then
-    echo "Configure SECRET_KEY, ADMIN_EMAIL, and ADMIN_INITIAL_PASSWORD in .env first." >&2
+if ! grep -Eq '^SECRET_KEY=.+$' .env; then
+    echo "Configure SECRET_KEY in .env first." >&2
+    exit 1
+fi
+if ! grep -Eq '^ADMIN_EMAIL=.+$' .env && ! grep -Eq '^ADMIN_USERNAME=.+$' .env; then
+    echo "Configure ADMIN_EMAIL or ADMIN_USERNAME in .env first." >&2
+    exit 1
+fi
+if ! grep -Eq '^ADMIN_INITIAL_PASSWORD=.+$' .env && {
+    ! grep -Eq '^ADMIN_USERNAME=.+$' .env ||
+    ! grep -Eq '^ADMIN_PASSWORD_HASH=.+$' .env
+}; then
+    echo "Configure ADMIN_INITIAL_PASSWORD or both legacy administrator variables in .env." >&2
     exit 1
 fi
 if ! systemctl is-system-running >/dev/null 2>&1; then
@@ -19,7 +30,7 @@ if ! systemctl is-system-running >/dev/null 2>&1; then
 fi
 
 ROOT="$(pwd -P)"
-"$ROOT/scripts/provision_linux.sh"
+bash "$ROOT/scripts/provision_linux.sh"
 install -d --owner=root --group=healthalert --mode=0750 /opt/healthalert
 tar --create --file=- \
     --exclude='./.git' --exclude='./.venv' --exclude='./.env' \
@@ -28,7 +39,7 @@ tar --create --file=- \
 chown -R root:healthalert /opt/healthalert
 find /opt/healthalert -type d -exec chmod 0750 {} +
 find /opt/healthalert -type f -exec chmod 0640 {} +
-python3 -m venv /opt/healthalert/.venv
+python3 -m venv --clear /opt/healthalert/.venv
 /opt/healthalert/.venv/bin/pip install --disable-pip-version-check -r /opt/healthalert/requirements.txt
 install -d --owner=root --group=healthalert --mode=0750 /etc/healthalert
 python3 "$ROOT/scripts/write_service_env.py"

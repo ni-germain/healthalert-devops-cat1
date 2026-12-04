@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, jsonify, request
@@ -19,6 +20,7 @@ from app.services.request_workflow import (
     request_by_id,
 )
 from app.services.resources import (
+    is_hospital_facility,
     normalize_ambulance_update,
     normalize_bed_update,
     normalize_staff_update,
@@ -53,6 +55,14 @@ def _staff_request(record):
 
 
 def _record_by_hospital(filename, hospital_id):
+    record = next(
+        (row for row in _store().read(filename) if row.get("hospital_id") == hospital_id),
+        None,
+    )
+    return record if record and record.get("last_updated") else None
+
+
+def _raw_record_by_hospital(filename, hospital_id):
     return next(
         (row for row in _store().read(filename) if row.get("hospital_id") == hospital_id),
         None,
@@ -60,12 +70,17 @@ def _record_by_hospital(filename, hospital_id):
 
 
 def _resource_payload(hospital_id):
+    raw_records = {
+        "beds": _raw_record_by_hospital("beds.json", hospital_id),
+        "medical_staff": _raw_record_by_hospital("medical_staff.json", hospital_id),
+        "ambulances": _raw_record_by_hospital("ambulances.json", hospital_id),
+    }
     beds = _record_by_hospital("beds.json", hospital_id)
     medical_staff = _record_by_hospital("medical_staff.json", hospital_id)
     ambulances = _record_by_hospital("ambulances.json", hospital_id)
     hospitals = _store().read("hospitals.json")
     hospital = next((row for row in hospitals if row["hospital_id"] == hospital_id), None)
-    if hospital is None:
+    if hospital is None or not is_hospital_facility(hospital):
         raise ApiError(404, "hospital_not_found", "No hospital record matches that ID.")
     workflow = _store().read("workflow.json")
     if beds:
@@ -130,6 +145,14 @@ def _resource_payload(hospital_id):
     )
     if not ambulances:
         ambulance_report = {"report_status": "not_reported"}
+    resource_reports = [
+        {
+            **report,
+            "resource_type": resource_type,
+        }
+        for resource_type, record in raw_records.items()
+        for report in (record or {}).get("reports", [])
+    ]
     return {
         "hospital_id": hospital_id,
         "hospital_name": hospital["name"],
@@ -139,10 +162,13 @@ def _resource_payload(hospital_id):
         "bed_report": bed_report,
         "staff_report": staff_report,
         "ambulance_report": ambulance_report,
+        "resource_reports": resource_reports,
     }
 
 
-def _save_hospital_resource(filename, hospital_id, payload, normalize, actor):
+def _submit_hospital_resource_report(
+    filename, resource_type, hospital_id, payload, normalize, actor
+):
     hospital = next(
         (row for row in _store().read("hospitals.json") if row["hospital_id"] == hospital_id),
         None,
@@ -150,39 +176,47 @@ def _save_hospital_resource(filename, hospital_id, payload, normalize, actor):
     if hospital is None:
         raise ApiError(404, "hospital_not_found", "No hospital record matches that ID.")
     normalized = normalize(payload, hospital_id, actor)
+    report = {
+        "report_id": secrets.token_urlsafe(18),
+        "resource_type": resource_type,
+        "status": "pending",
+        "data": normalized,
+        "submitted_at": datetime.now(timezone.utc).isoformat(),
+        "submitted_by": actor,
+        "decision_at": None,
+        "decision_by": None,
+    }
 
-    def update(records, related):
-        state = related["workflow.json"]
-        if filename == "beds.json":
-            effective = effective_bed_record(normalized, state)
-            if min(
-                effective["available_beds"],
-                effective["general_available"],
-                effective["icu_available"],
-                effective["emergency_available"],
-            ) < 0:
-                raise ApiError(409, "resource_in_use", "The report cannot reduce capacity below current reservations or occupancy.")
-        elif filename == "ambulances.json":
-            effective = effective_ambulance_record(normalized, state)
-            if effective["available"] < 0:
-                raise ApiError(409, "resource_in_use", "The report cannot reduce ambulance availability below active assignments.")
+    def update(records):
         index = next(
             (i for i, row in enumerate(records) if row["hospital_id"] == hospital_id),
             None,
         )
         if index is None:
-            records.append(normalized)
+            records.append(
+                {
+                    "hospital_id": hospital_id,
+                    "last_updated": None,
+                    "reports": [report],
+                }
+            )
         else:
-            records[index] = normalized
-        return records, normalized
+            existing_reports = records[index].setdefault("reports", [])
+            if any(item.get("status") == "pending" for item in existing_reports):
+                raise ApiError(
+                    409,
+                    "resource_report_pending",
+                    "A report for this resource is already awaiting review.",
+                )
+            existing_reports.append(report)
+        return records, report
 
-    return _store().mutate_with_data(
+    return _store().mutate(
         filename,
-        ("workflow.json",),
         update,
         actor=actor,
-        action="update",
-        resource_id=hospital_id,
+        action="submit_resource_report",
+        resource_id=report["report_id"],
     )
 
 
@@ -207,10 +241,15 @@ def hospital_update_beds():
         payload = require_json_object()
     if not hospital_id:
         raise ApiError(400, "hospital_required", "Choose a hospital.")
-    record = _save_hospital_resource(
-        "beds.json", hospital_id, payload, normalize_bed_update, actor["email"]
+    report = _submit_hospital_resource_report(
+        "beds.json",
+        "beds",
+        hospital_id,
+        payload,
+        normalize_bed_update,
+        actor["email"],
     )
-    return jsonify(beds=record)
+    return jsonify(report=report, message="Resource report submitted for Super Administrator review.")
 
 
 @hospital_api.put("/hospital/resources/medical-staff")
@@ -224,14 +263,15 @@ def hospital_update_medical_staff():
         hospital_id = payload.get("hospital_id")
     if not hospital_id:
         raise ApiError(400, "hospital_required", "Choose a hospital.")
-    record = _save_hospital_resource(
+    report = _submit_hospital_resource_report(
         "medical_staff.json",
+        "medical_staff",
         hospital_id,
         payload,
         normalize_staff_update,
         actor["email"],
     )
-    return jsonify(medical_staff=record)
+    return jsonify(report=report, message="Resource report submitted for Super Administrator review.")
 
 
 @hospital_api.put("/hospital/resources/ambulances")
@@ -272,10 +312,15 @@ def hospital_update_ambulances():
         hospital_id = payload.get("hospital_id")
     if not hospital_id:
         raise ApiError(400, "hospital_required", "Choose a hospital.")
-    record = _save_hospital_resource(
-        "ambulances.json", hospital_id, payload, normalize_ambulance_update, actor["email"]
+    report = _submit_hospital_resource_report(
+        "ambulances.json",
+        "ambulances",
+        hospital_id,
+        payload,
+        normalize_ambulance_update,
+        actor["email"],
     )
-    return jsonify(ambulances=record)
+    return jsonify(report=report, message="Resource report submitted for Super Administrator review.")
 
 
 @hospital_api.put("/hospital/resources/appointments")
@@ -467,6 +512,7 @@ def update_request_status(request_id):
     status = payload.get("status")
     if status not in {"Under Review", "In Progress", "Completed", "Cancelled"}:
         raise ApiError(400, "invalid_status", "Choose a supported request status.")
+    holder = {}
 
     def update(state):
         record = request_by_id(state, request_id)
@@ -494,6 +540,34 @@ def update_request_status(request_id):
             record["response"] = "The hospital marked this request completed."
         elif status == "Cancelled":
             record["response"] = "The hospital cancelled this request and released any reservation."
+        messages = {
+            "Under Review": (
+                "The hospital is reviewing your request.",
+                "The hospital will contact you if more information is needed.",
+            ),
+            "In Progress": (
+                "The hospital has started processing your request.",
+                "Follow the hospital's instructions and contact it if your circumstances change.",
+            ),
+            "Completed": (
+                "The hospital marked your request completed.",
+                "Contact the hospital directly if you need further assistance.",
+            ),
+            "Cancelled": (
+                "The hospital cancelled your request and released any reservation.",
+                "Contact the hospital if you believe this was done in error.",
+            ),
+        }
+        message, next_steps = messages[status]
+        notification = make_notification(
+            record,
+            message,
+            next_steps,
+            actor["email"],
+            notification_type=status.casefold().replace(" ", "_"),
+        )
+        state["notifications"].append(notification)
+        holder["notification_id"] = notification["notification_id"]
         return state, record
 
     saved = _store().mutate(
@@ -503,7 +577,14 @@ def update_request_status(request_id):
         action="update_status",
         resource_id=request_id,
     )
-    return jsonify(request=_staff_request(saved))
+    notification = deliver_notification(
+        _store(),
+        holder["notification_id"],
+        saved,
+        current_app.config,
+        actor["email"],
+    )
+    return jsonify(request=_staff_request(saved), notification=notification)
 
 
 @hospital_api.put("/admin/requests/<request_id>/information")

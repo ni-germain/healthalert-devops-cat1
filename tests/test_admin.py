@@ -16,6 +16,68 @@ def test_admin_routes_require_authentication_and_csrf(client):
     ).status_code == 403
 
 
+def test_email_status_and_connection_test_are_admin_only(
+    app, client, admin_headers, monkeypatch
+):
+    assert app.test_client().get("/api/admin/email/status").status_code == 401
+    status = client.get("/api/admin/email/status", headers=admin_headers)
+    assert status.status_code == 200
+    assert status.json["status"] == "not_configured"
+    missing_csrf = client.post("/api/admin/email/test", json={})
+    assert missing_csrf.status_code == 403
+
+    app.config.update(
+        MAIL_SERVER="smtp.gmail.com",
+        MAIL_PORT=587,
+        MAIL_USE_TLS=True,
+        MAIL_USERNAME="healthalert@gmail.com",
+        MAIL_PASSWORD="test-app-password",
+        MAIL_DEFAULT_SENDER="healthalert@gmail.com",
+    )
+
+    class FailedConnection:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def starttls(self, *, context):
+            raise OSError("test connection failure")
+
+    monkeypatch.setattr("app.services.notification_delivery.smtplib.SMTP", FailedConnection)
+    failed = client.post(
+        "/api/admin/email/test", headers=admin_headers, json={}
+    )
+    assert failed.status_code == 200
+    assert failed.json["status"] == "connection_failed"
+    assert "test-app-password" not in failed.get_data(as_text=True)
+
+
+def test_direct_resource_publication_requires_verification(client, admin_headers):
+    response = client.put(
+        "/api/admin/beds/rw-chuk",
+        headers=admin_headers,
+        json={
+            "total_beds": 10,
+            "occupied_beds": 3,
+            "icu_total": 1,
+            "icu_occupied": 0,
+            "emergency_total": 1,
+            "emergency_occupied": 0,
+        },
+    )
+    assert response.status_code == 400
+    assert response.json["error"]["code"] == "resource_verification_required"
+    public = client.get("/api/beds").json["items"]
+    assert next(row for row in public if row["hospital_id"] == "rw-chuk")[
+        "report_status"
+    ] == "not_reported"
+
+
 def test_admin_can_update_source_checked_hospital_and_audit_event(client, admin_headers):
     response = client.put(
         "/api/admin/hospitals/rw-chuk",
@@ -119,6 +181,8 @@ def test_admin_resource_updates_store_computed_availability_and_actor(client, ad
             "icu_occupied": 8,
             "emergency_total": 10,
             "emergency_occupied": 5,
+            "verified": True,
+            "verification_note": "Verified test resource report",
         },
     )
     assert beds.status_code == 200
@@ -139,8 +203,11 @@ def test_admin_resource_updates_store_computed_availability_and_actor(client, ad
                     "doctors_on_duty": 4,
                     "nurses_on_duty": 8,
                     "specialists_on_duty": 2,
+                    "shift": "Day",
                 }
             ],
+            "verified": True,
+            "verification_note": "Verified test staffing report",
         },
     )
     assert staff.status_code == 200
@@ -149,7 +216,14 @@ def test_admin_resource_updates_store_computed_availability_and_actor(client, ad
     ambulances = client.put(
         "/api/admin/ambulances/rw-chuk",
         headers=admin_headers,
-        json={"total_ambulances": 5, "available": 2, "responding": 2, "maintenance": 1},
+        json={
+            "total_ambulances": 5,
+            "available": 2,
+            "responding": 2,
+            "maintenance": 1,
+            "verified": True,
+            "verification_note": "Verified test ambulance report",
+        },
     )
     assert ambulances.status_code == 200
     assert ambulances.json["ambulances"]["updated_by"] == "admin@healthalert.rw"
@@ -167,6 +241,8 @@ def test_resource_updates_reject_inconsistent_counts(client, admin_headers):
             "icu_occupied": 0,
             "emergency_total": 0,
             "emergency_occupied": 0,
+            "verified": True,
+            "verification_note": "Verified test resource report",
         },
     )
     assert over_capacity.status_code == 400
@@ -174,7 +250,14 @@ def test_resource_updates_reject_inconsistent_counts(client, admin_headers):
     mismatched_fleet = client.put(
         "/api/admin/ambulances/rw-chuk",
         headers=admin_headers,
-        json={"total_ambulances": 3, "available": 1, "responding": 1, "maintenance": 0},
+        json={
+            "total_ambulances": 3,
+            "available": 1,
+            "responding": 1,
+            "maintenance": 0,
+            "verified": True,
+            "verification_note": "Verified test ambulance report",
+        },
     )
     assert mismatched_fleet.status_code == 400
     assert mismatched_fleet.json["error"]["code"] == "ambulance_totals_mismatch"

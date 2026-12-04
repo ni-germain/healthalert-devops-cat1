@@ -102,6 +102,72 @@ def _track_request(reference_number):
     return summary, record
 
 
+def _submit_request(record):
+    instructions = {
+        "appointments": (
+            "The hospital will review your appointment request and confirm the visit details.",
+            "Wait for hospital confirmation before travelling. Contact the hospital if your preferred time is urgent.",
+        ),
+        "beds": (
+            "The hospital will review your bed request. A bed is not reserved until hospital staff approve it.",
+            "Contact the hospital before travelling. A bed request through this platform is not an admission confirmation.",
+        ),
+        "ambulances": (
+            "The request is awaiting an authorised hospital response.",
+            "This platform does not dispatch an ambulance. For immediate emergencies, contact official emergency services.",
+        ),
+    }
+    message, next_steps = instructions[record["type"]]
+    holder = {}
+
+    def add(state):
+        if any(
+            row["reference_number"] == record["reference_number"]
+            for row in state["requests"]
+        ):
+            raise ApiError(
+                409,
+                "reference_collision",
+                "The request reference could not be generated. Try again.",
+            )
+        notification = make_notification(
+            record,
+            message,
+            next_steps,
+            "patient",
+            notification_type="submitted",
+        )
+        notification["channels"]["sms"] = "not_requested"
+        state["requests"].append(record)
+        state["notifications"].append(notification)
+        holder["notification_id"] = notification["notification_id"]
+        return state, record
+
+    saved = _store().mutate(
+        "workflow.json",
+        add,
+        actor="patient",
+        action="submit",
+        resource_id=record["request_id"],
+    )
+    notification = deliver_notification(
+        _store(),
+        holder["notification_id"],
+        saved,
+        current_app.config,
+        "system",
+        channels_to_send=("email",),
+    )
+    email_status = notification["channels"]["email"]
+    email_message = {
+        "sent": " Gmail accepted the acknowledgement email.",
+        "failed": " Email delivery failed, but your request was saved.",
+        "not_configured": " Email is not configured; your request was saved.",
+        "not_provided": "",
+    }.get(email_status, "")
+    return saved, notification, email_message
+
+
 @requests_api.post("/requests/beds")
 @csrf_protected
 def create_bed_request():
@@ -116,22 +182,13 @@ def create_bed_request():
     record = make_patient_request(
         "beds", payload, hospital_id, hospital["name"], current_app.config["SECRET_KEY"]
     )
-
-    def add(state):
-        if any(row["reference_number"] == record["reference_number"] for row in state["requests"]):
-            raise ApiError(409, "reference_collision", "The request reference could not be generated. Try again.")
-        state["requests"].append(record)
-        return state, record
-
-    saved = _store().mutate(
-        "workflow.json",
-        add,
-        actor="patient",
-        action="submit",
-        resource_id=record["request_id"],
-    )
+    saved, notification, email_message = _submit_request(record)
     return jsonify(
-        message="Your request was submitted. Keep the reference number to check its status.",
+        message=(
+            "Your request was submitted and is Pending. Keep the reference number "
+            f"to check its status.{email_message}"
+        ),
+        notification_channels=notification["channels"],
         request={
             "reference_number": saved["reference_number"],
             "status": saved["status"],
@@ -162,20 +219,13 @@ def create_ambulance_request():
     )
     if not hospital_id:
         record["unassigned"] = True
-
-    def add(state):
-        state["requests"].append(record)
-        return state, record
-
-    saved = _store().mutate(
-        "workflow.json",
-        add,
-        actor="patient",
-        action="submit",
-        resource_id=record["request_id"],
-    )
+    saved, notification, email_message = _submit_request(record)
     return jsonify(
-        message="Your request was recorded. This does not dispatch an ambulance; an authorised hospital must respond.",
+        message=(
+            "Your request was recorded and is Pending. This does not dispatch an "
+            f"ambulance; an authorised hospital must respond.{email_message}"
+        ),
+        notification_channels=notification["channels"],
         request={
             "reference_number": saved["reference_number"],
             "status": saved["status"],
@@ -201,20 +251,13 @@ def create_appointment_request():
         hospital["name"],
         current_app.config["SECRET_KEY"],
     )
-
-    def add(state):
-        state["requests"].append(record)
-        return state, record
-
-    saved = _store().mutate(
-        "workflow.json",
-        add,
-        actor="patient",
-        action="submit",
-        resource_id=record["request_id"],
-    )
+    saved, notification, email_message = _submit_request(record)
     return jsonify(
-        message="Your appointment request was submitted and is awaiting hospital review.",
+        message=(
+            "Your appointment request was submitted and is Pending."
+            f"{email_message}"
+        ),
+        notification_channels=notification["channels"],
         request={
             "reference_number": saved["reference_number"],
             "status": saved["status"],

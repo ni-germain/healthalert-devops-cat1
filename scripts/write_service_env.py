@@ -6,8 +6,18 @@ import shlex
 ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT / ".env"
 OUTPUT = ROOT / ".service.env"
-required = {"SECRET_KEY", "ADMIN_EMAIL", "ADMIN_INITIAL_PASSWORD"}
+required = {"SECRET_KEY"}
 optional = {
+    "ADMIN_EMAIL",
+    "ADMIN_INITIAL_PASSWORD",
+    "ADMIN_USERNAME",
+    "ADMIN_PASSWORD_HASH",
+    "MAIL_SERVER",
+    "MAIL_PORT",
+    "MAIL_USE_TLS",
+    "MAIL_USERNAME",
+    "MAIL_PASSWORD",
+    "MAIL_DEFAULT_SENDER",
     "SMTP_HOST",
     "SMTP_PORT",
     "SMTP_USERNAME",
@@ -34,6 +44,14 @@ for raw_line in ENV_FILE.read_text(encoding="utf-8").splitlines():
 missing = sorted(key for key in required if not values.get(key))
 if missing:
     raise SystemExit(f"Configure these values in .env first: {', '.join(missing)}")
+if not values.get("ADMIN_EMAIL"):
+    values["ADMIN_EMAIL"] = "admin@healthalert.rw"
+if not values.get("ADMIN_INITIAL_PASSWORD") and not all(
+    values.get(key) for key in ("ADMIN_USERNAME", "ADMIN_PASSWORD_HASH")
+):
+    raise SystemExit(
+        "Configure ADMIN_INITIAL_PASSWORD or both legacy administrator variables in .env."
+    )
 
 values["DATA_DIR"] = "/var/lib/healthalert/data"
 values["SESSION_COOKIE_SECURE"] = "false"
