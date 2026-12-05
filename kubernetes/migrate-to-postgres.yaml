@@ -1,0 +1,29 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: healthalert-json-migration
+  namespace: healthalert
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migration
+          image: healthalert-migration:local
+          imagePullPolicy: Never
+          command: ["python", "scripts/migrate_json_to_postgres.py"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: healthalert-postgres-secrets
+                  key: DATABASE_URL
+          volumeMounts:
+            - name: source-data
+              mountPath: /source
+              readOnly: true
+      volumes:
+        - name: source-data
+          persistentVolumeClaim:
+            claimName: healthalert-data

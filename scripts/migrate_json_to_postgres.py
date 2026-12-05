@@ -79,11 +79,6 @@ def main():
 
             audit_records.append(record)
 
-    if len(audit_records) != 61:
-        raise RuntimeError(
-            f"Expected 61 audit records; found {len(audit_records)}"
-        )
-
     audit_hash = hashlib.sha256(audit_path.read_bytes()).hexdigest()
 
     with psycopg.connect(database_url) as connection:

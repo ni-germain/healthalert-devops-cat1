@@ -47,6 +47,12 @@ spec:
                 name: healthalert-config
             - secretRef:
                 name: healthalert-secrets
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: healthalert-postgres-secrets
+                  key: DATABASE_URL
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
