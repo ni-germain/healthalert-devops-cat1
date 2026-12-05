@@ -5,6 +5,9 @@ services:
       dockerfile: Dockerfile
     image: healthalert:local
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     expose:
       - "8000"
     environment:
@@ -14,6 +17,7 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       DATA_DIR: /data
+      DATABASE_URL: postgresql://${HEALTHALERT_DB_USER:?Set DB user in .env}:${HEALTHALERT_DB_PASSWORD:?Set DB password in .env}@db:5432/${HEALTHALERT_DB_NAME:?Set DB name in .env}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       MAIL_SERVER: ${MAIL_SERVER:-}
       MAIL_PORT: ${MAIL_PORT:-}
@@ -49,6 +53,44 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${HEALTHALERT_DB_NAME:?Set HEALTHALERT_DB_NAME in .env}
+      POSTGRES_USER: ${HEALTHALERT_DB_USER:?Set HEALTHALERT_DB_USER in .env}
+      POSTGRES_PASSWORD: ${HEALTHALERT_DB_PASSWORD:?Set HEALTHALERT_DB_PASSWORD in .env}
+    volumes:
+      - healthalert-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - healthalert-internal
+    security_opt:
+      - no-new-privileges:true
+
+  migration:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: test
+    image: healthalert-migration:local
+    profiles:
+      - migration
+    environment:
+      DATABASE_URL: postgresql://${HEALTHALERT_DB_USER:?Set DB user in .env}:${HEALTHALERT_DB_PASSWORD:?Set DB password in .env}@db:5432/${HEALTHALERT_DB_NAME:?Set DB name in .env}
+    volumes:
+      - healthalert-data:/source:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - healthalert-internal
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -72,6 +114,7 @@ services:
 
 volumes:
   healthalert-data:
+  healthalert-postgres-data:
 
 networks:
   healthalert-internal:

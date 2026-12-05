@@ -15,6 +15,7 @@ from app.routes.requests import requests_api
 from app.services.accounts import normalize_email, password_hash
 from app.services.authentication import current_account
 from app.services.json_storage import JsonStore, StorageError
+from app.services.postgres_storage import PostgresStore
 
 
 def create_app(test_config=None):
@@ -26,7 +27,13 @@ def create_app(test_config=None):
         raise RuntimeError("SECRET_KEY must be configured; generate one with: python -c 'import secrets; print(secrets.token_hex(32))'")
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    store = JsonStore(app.config["DATA_DIR"], app.config["SEED_DIR"])
+    if app.config.get("TESTING"):
+        store = JsonStore(app.config["DATA_DIR"], app.config["SEED_DIR"])
+    else:
+        database_url = app.config.get("DATABASE_URL")
+        if not database_url:
+            raise RuntimeError("DATABASE_URL must be configured for production storage.")
+        store = PostgresStore(database_url, app.config["SEED_DIR"])
     store.initialize()
     def ensure_super_admin(accounts):
         if any(row.get("role") == "super_admin" and row.get("active", True) for row in accounts):
@@ -151,7 +158,7 @@ def create_app(test_config=None):
 
     @app.errorhandler(StorageError)
     def handle_storage_error(error):
-        app.logger.exception("JSON storage operation failed")
+        app.logger.exception("Storage operation failed")
         return jsonify(error={"code": "storage_error", "message": "The data store could not complete the request."}), 500
 
     @app.errorhandler(HTTPException)

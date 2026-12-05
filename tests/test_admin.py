@@ -20,6 +20,21 @@ def test_email_status_and_connection_test_are_admin_only(
     app, client, admin_headers, monkeypatch
 ):
     assert app.test_client().get("/api/admin/email/status").status_code == 401
+    # Isolate this test from the real .env; never change production SMTP settings.
+    app.config.update(
+        MAIL_SERVER="",
+        MAIL_PORT=587,
+        MAIL_USE_TLS=True,
+        MAIL_USERNAME="",
+        MAIL_PASSWORD="",
+        MAIL_DEFAULT_SENDER="",
+        SMTP_HOST="",
+        SMTP_PORT=587,
+        SMTP_USE_TLS=True,
+        SMTP_USERNAME="",
+        SMTP_PASSWORD="",
+        SMTP_FROM="",
+    )
     status = client.get("/api/admin/email/status", headers=admin_headers)
     assert status.status_code == 200
     assert status.json["status"] == "not_configured"
@@ -57,7 +72,7 @@ def test_email_status_and_connection_test_are_admin_only(
     assert "test-app-password" not in failed.get_data(as_text=True)
 
 
-def test_direct_resource_publication_requires_verification(client, admin_headers):
+def test_admin_can_publish_resource_without_verification(client, admin_headers):
     response = client.put(
         "/api/admin/beds/rw-chuk",
         headers=admin_headers,
@@ -70,12 +85,7 @@ def test_direct_resource_publication_requires_verification(client, admin_headers
             "emergency_occupied": 0,
         },
     )
-    assert response.status_code == 400
-    assert response.json["error"]["code"] == "resource_verification_required"
-    public = client.get("/api/beds").json["items"]
-    assert next(row for row in public if row["hospital_id"] == "rw-chuk")[
-        "report_status"
-    ] == "not_reported"
+    assert response.status_code == 200
 
 
 def test_admin_can_update_source_checked_hospital_and_audit_event(client, admin_headers):
@@ -104,31 +114,22 @@ def test_admin_can_update_source_checked_hospital_and_audit_event(client, admin_
     assert audit.json["items"][0]["resource_id"] == "rw-chuk"
 
 
-def test_hospital_mutation_requires_https_source_and_source_check(client, admin_headers):
+def test_admin_can_add_hospital_without_source_verification(client, admin_headers):
     payload = {
         "name": "Test Facility",
         "facility_type": "District Hospital",
         "district": "Gasabo",
         "sector": "Kacyiru",
         "cell": "Kibaza",
-        "source_url": "https://www.moh.gov.rw/affiliates-teaching-hospitals/hospitals",
     }
-    no_attestation = client.post(
+    response = client.post(
         "/api/admin/hospitals",
         headers=admin_headers,
         json=payload,
     )
-    assert no_attestation.status_code == 400
-    assert no_attestation.json["error"]["code"] == "source_check_required"
-    payload["source_checked"] = True
-    payload["source_url"] = "http://example.invalid"
-    insecure_source = client.post(
-        "/api/admin/hospitals",
-        headers=admin_headers,
-        json=payload,
-    )
-    assert insecure_source.status_code == 400
-    assert insecure_source.json["error"]["code"] == "invalid_source"
+    assert response.status_code == 201
+    assert response.json["hospital"]["name"] == "Test Facility"
+    assert response.json["hospital"]["entry_method"] == "admin_manual"
 
 
 def test_invalid_json_and_non_object_body_return_json_errors(client, admin_headers):

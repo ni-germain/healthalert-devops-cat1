@@ -24,6 +24,7 @@ class Config:
     LEGACY_ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
     LEGACY_ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
     DATA_DIR = os.getenv("DATA_DIR", str(PROJECT_ROOT / "instance" / "data"))
+    DATABASE_URL = os.getenv("DATABASE_URL")
     SEED_DIR = str(Path(__file__).resolve().parent / "seed_data")
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

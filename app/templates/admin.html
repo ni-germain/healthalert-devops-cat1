@@ -3,7 +3,7 @@
 {% block content %}
 <section class="admin-hero">
   <div class="container admin-hero-inner">
-    <div><span class="eyebrow eyebrow-light">DIRECTORY MANAGEMENT</span><h1>Administrator workspace</h1><p>Only publish facility details checked against an official source. Do not add estimated capacity, staffing, or dispatch status.</p></div>
+    <div><span class="eyebrow eyebrow-light">DIRECTORY MANAGEMENT</span><h1>Administrator workspace</h1><p>Manage hospital records, operating information, beds, staffing, and ambulance availability directly.</p></div>
     <a class="button button-light" href="/">← Public directory</a>
   </div>
 </section>
@@ -37,7 +37,6 @@
             <a href="/hospital?type=ambulances">Ambulance requests</a>
             <a href="/hospital">Patient request queue</a>
             <a href="/hospital#hospital-notifications">Notifications</a>
-            <a href="#admin-email-status">Email configuration status</a>
             <a href="#admin-accounts">Staff and accounts</a>
             <a href="#admin-emergency-contacts">Emergency contacts</a>
             <a href="#admin-first-aid">First-aid content</a>
@@ -58,57 +57,43 @@
             <div class="admin-metric-card"><span>Pending requests</span><strong id="metric-pending">Loading…</strong></div>
             <div class="admin-metric-card"><span>Approved requests</span><strong id="metric-approved">Loading…</strong></div>
           </div>
-          <section id="admin-email-status" class="admin-card email-status-card">
-            <div class="admin-card-heading"><span class="admin-number">SMTP</span><div><h3>Email configuration status</h3><p id="email-status-message">Checking configured Gmail SMTP settings…</p></div></div>
-            <div class="email-status-actions"><strong id="email-status-label" role="status">Loading…</strong><button id="email-test-button" class="button button-outline" type="button">Test Gmail connection</button></div>
-          </section>
-          <section id="admin-settings" class="admin-card password-card">
-            <h3>Change password</h3>
-            <form id="password-change-form" class="form-row">
+<section id="admin-settings" class="admin-card password-card">
+            <div class="admin-card-heading"><span class="admin-number">ACCOUNT</span><div><h3>Account Settings</h3><p>Change the password used to access the administrator account.</p></div></div><form id="password-change-form" class="form-stack">
               <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
               <label>New password (12+ characters)<input name="new_password" type="password" required minlength="12" autocomplete="new-password"></label>
               <button class="button button-primary" type="submit">Update password</button>
             </form>
           </section>
-          <div class="admin-warning"><strong>Source policy:</strong> Every facility update requires an official HTTPS source and an operator confirmation that the source was checked. Contact numbers need their own official source. Never enter patient information or unverified availability figures.</div>
       <div class="admin-grid">
         <section id="admin-hospitals" class="admin-card">
-          <div class="admin-card-heading"><span class="admin-number">01</span><div><h3>Update facility details</h3><p>Verify every field against the official source before saving.</p></div></div>
+          <div class="admin-card-heading"><span class="admin-number">01</span><div><h3>Update facility details</h3><p>Update the hospital information directly.</p></div></div>
           <form id="hospital-edit-form" class="form-stack">
             <label>Facility<select name="hospital_id" id="edit-hospital-select" required></select></label>
             <label>Official facility name<input name="name" required maxlength="120"></label>
             <div class="form-row"><label>District<select name="district" required><option>Gasabo</option><option>Kicukiro</option><option>Nyarugenge</option></select></label><label>Facility type<input name="facility_type" required maxlength="80"></label></div>
             <div class="form-row"><label>Sector<input name="sector" required maxlength="80"></label><label>Cell<input name="cell" required maxlength="80"></label></div>
             <label>Official facility website<input name="website" type="url" placeholder="https://…"></label>
-            <label>Source verifying the facility and location<input name="source_url" type="url" required placeholder="https://…"></label>
             <label>Services (one per line)<textarea name="services" rows="3"></textarea></label>
-            <label>Official services source<input name="services_source_url" type="url" placeholder="https://…"></label>
             <div class="form-row"><label>Operating information<input name="operating_status" maxlength="100" placeholder="Leave blank if not reported"></label><label>Operating information source<input name="operating_status_source_url" type="url" placeholder="https://…"></label></div>
             <div class="form-row"><label>Public telephone (optional)<input name="contact_phone" inputmode="tel"></label><label>Telephone label<input name="contact_label" maxlength="80" placeholder="Admissions, emergency, etc."></label></div>
-            <label>Official source for telephone<input name="contact_source_url" type="url" placeholder="https://…"></label>
-            <label class="check-label"><input name="source_checked" type="checkbox" required> I checked the official source and confirmed these details</label>
-            <button class="button button-primary" type="submit">Save verified facility</button>
+            <button class="button button-primary" type="submit">Save hospital details</button>
           </form>
         </section>
         <section id="admin-hospital-add" class="admin-card">
-          <div class="admin-card-heading"><span class="admin-number">02</span><div><h3>Add a facility</h3><p>New records are accepted only with an official source.</p></div></div>
+          <div class="admin-card-heading"><span class="admin-number">02</span><div><h3>Add a facility</h3><p>Add a hospital or health facility directly.</p></div></div>
           <form id="hospital-add-form" class="form-stack">
             <label>Official facility name<input name="name" required maxlength="120"></label>
             <div class="form-row"><label>District<select name="district" required><option>Gasabo</option><option>Kicukiro</option><option>Nyarugenge</option></select></label><label>Facility type<input name="facility_type" required maxlength="80"></label></div>
             <div class="form-row"><label>Sector<input name="sector" required maxlength="80"></label><label>Cell<input name="cell" required maxlength="80"></label></div>
             <label>Official facility website<input name="website" type="url" placeholder="https://…"></label>
-            <label>Source verifying the facility and location<input name="source_url" type="url" required placeholder="https://…"></label>
             <label>Services (one per line)<textarea name="services" rows="3"></textarea></label>
-            <label>Official services source<input name="services_source_url" type="url" placeholder="https://…"></label>
             <div class="form-row"><label>Operating information<input name="operating_status" maxlength="100" placeholder="Leave blank if not reported"></label><label>Operating information source<input name="operating_status_source_url" type="url" placeholder="https://…"></label></div>
             <div class="form-row"><label>Public telephone (optional)<input name="contact_phone" inputmode="tel"></label><label>Telephone label<input name="contact_label" maxlength="80"></label></div>
-            <label>Official source for telephone<input name="contact_source_url" type="url" placeholder="https://…"></label>
-            <label class="check-label"><input name="source_checked" type="checkbox" required> I checked the official source and confirmed these details</label>
-            <button class="button button-primary" type="submit">Add verified facility</button>
+            <button class="button button-primary" type="submit">Add hospital</button>
           </form>
         </section>
         <section id="admin-resource-management" class="admin-card resource-management-card">
-          <div class="admin-card-heading"><span class="admin-number">RESOURCE</span><div><h3>Resource Management</h3><p>Select a hospital in the forms below to review or publish verified bed, staffing, and ambulance information. Hospital-submitted reports stay private until approved.</p></div></div>
+          <div class="admin-card-heading"><span class="admin-number">RESOURCE</span><div><h3>Resource Management</h3><p>Select a hospital to manage its bed, staffing, and ambulance information directly. Hospital-submitted reports remain available for review.</p></div></div>
           <div id="resource-report-queue" class="audit-list">Loading hospital reports…</div>
           <h4>Recent report decisions</h4>
           <div id="resource-report-history" class="audit-list">Loading report history…</div>
@@ -121,9 +106,7 @@
             <div class="form-row"><label>ICU beds<input name="icu_total" type="number" min="0" required></label><label>ICU occupied<input name="icu_occupied" type="number" min="0" required></label></div>
             <div class="form-row"><label>Emergency beds<input name="emergency_total" type="number" min="0" required></label><label>Emergency occupied<input name="emergency_occupied" type="number" min="0" required></label></div>
             <div id="bed-availability-summary" class="resource-summary" aria-live="polite">Availability is not reported.</div>
-            <label class="check-label"><input name="verified" type="checkbox" required> I verified these resource figures with the hospital</label>
-            <label>Verification source or method<input name="verification_note" required maxlength="300" placeholder="Official report URL, call reference, or report date"></label>
-            <button class="button button-primary" type="submit">Save and publish bed report</button>
+            <button class="button button-primary" type="submit">Save bed information</button>
           </form>
         </section>
         <section id="admin-staff" class="admin-card">
@@ -133,9 +116,7 @@
             <div class="form-row"><label>Doctors on duty<input name="doctors_on_duty" type="number" min="0" required></label><label>Nurses on duty<input name="nurses_on_duty" type="number" min="0" required></label></div>
             <label>Specialists on duty<input name="specialists_on_duty" type="number" min="0" required></label>
             <label>Departments and shifts (one per line: name | doctors | nurses | specialists | shift)<textarea name="departments" rows="4"></textarea></label>
-            <label class="check-label"><input name="verified" type="checkbox" required> I verified these resource figures with the hospital</label>
-            <label>Verification source or method<input name="verification_note" required maxlength="300" placeholder="Official report URL, call reference, or report date"></label>
-            <button class="button button-primary" type="submit">Save and publish staffing report</button>
+            <button class="button button-primary" type="submit">Save staffing information</button>
           </form>
         </section>
         <section id="admin-ambulances" class="admin-card">
@@ -145,9 +126,7 @@
             <label>Total ambulances<input name="total_ambulances" type="number" min="0" required></label>
             <div class="form-row"><label>Available<input name="available" type="number" min="0" required></label><label>Assigned<input name="assigned" type="number" min="0" required></label></div>
             <div class="form-row"><label>Responding<input name="responding" type="number" min="0" required></label><label>Under maintenance<input name="maintenance" type="number" min="0" required></label></div>
-            <label class="check-label"><input name="verified" type="checkbox" required> I verified these resource figures with the hospital</label>
-            <label>Verification source or method<input name="verification_note" required maxlength="300" placeholder="Official report URL, call reference, or report date"></label>
-            <button class="button button-primary" type="submit">Save and publish ambulance report</button>
+            <button class="button button-primary" type="submit">Save ambulance information</button>
           </form>
         </section>
         <section id="admin-accounts" class="admin-card">
@@ -167,7 +146,6 @@
             <label>Contact name<input name="name" required maxlength="100"></label>
             <div class="form-row"><label>Category<input name="category" required maxlength="80"></label><label>Telephone number<input name="number" required inputmode="tel"></label></div>
             <label>Official HTTPS source<input name="source_url" type="url" required placeholder="https://…"></label>
-            <label class="check-label"><input name="source_checked" type="checkbox" required> I checked the official source and confirmed this number</label>
             <button class="button button-primary" type="submit">Add verified contact</button>
           </form>
         </section>

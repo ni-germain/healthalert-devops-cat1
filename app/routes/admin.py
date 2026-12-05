@@ -47,19 +47,6 @@ def _actor():
 
 
 def _update_hospital_resource(filename, hospital_id, payload, normalize, result_key):
-    verification_note = payload.get("verification_note")
-    if payload.get("verified") is not True:
-        raise ApiError(
-            400,
-            "resource_verification_required",
-            "Confirm that the resource figures were verified before publishing.",
-        )
-    if not isinstance(verification_note, str) or not verification_note.strip() or len(verification_note.strip()) > 300:
-        raise ApiError(
-            400,
-            "verification_note_required",
-            "Provide a short verification source or method of up to 300 characters.",
-        )
     actor = _actor()
     hospital = next(
         (row for row in _store().read("hospitals.json") if row["hospital_id"] == hospital_id),
@@ -68,14 +55,12 @@ def _update_hospital_resource(filename, hospital_id, payload, normalize, result_
     if not hospital or not is_hospital_facility(hospital):
         raise ApiError(404, "hospital_not_found", "No hospital record matches that ID.")
     record = normalize(payload, hospital_id, actor)
-    verified_at = datetime.now(timezone.utc).isoformat()
+    published_at = datetime.now(timezone.utc).isoformat()
     record.update(
         {
-            "verified_by": actor,
-            "verified_at": verified_at,
-            "verification_note": verification_note.strip(),
+            "entry_method": "admin_manual",
             "published_by": actor,
-            "published_at": verified_at,
+            "published_at": published_at,
         }
     )
 
@@ -85,15 +70,6 @@ def _update_hospital_resource(filename, hospital_id, payload, normalize, result_
             (row for row in records if row["hospital_id"] == hospital_id),
             None,
         )
-        if existing and any(
-            item.get("status") == "pending"
-            for item in existing.get("reports", [])
-        ):
-            raise ApiError(
-                409,
-                "resource_report_pending",
-                "Review the pending hospital report before publishing a replacement.",
-            )
         if filename == "beds.json":
             effective = effective_bed_record(record, state)
             if min(

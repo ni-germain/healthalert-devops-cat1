@@ -65,8 +65,6 @@ def normalize_hospital(payload, *, existing=None, actor=None):
     phone = _text(merged, "contact_phone", maximum=32, required=False)
     contact_label = _text(merged, "contact_label", maximum=80, required=False)
     contact_source = _https_url(merged.get("contact_source_url"), "contact_source_url")
-    if phone and not contact_source:
-        raise ApiError(400, "contact_source_required", "Provide an official HTTPS source for the public telephone number.")
     if phone and not contact_label:
         raise ApiError(400, "contact_label_required", "Label the published telephone number.")
     if phone and not re.fullmatch(r"[+0-9() .-]{5,32}", phone):
@@ -80,14 +78,6 @@ def normalize_hospital(payload, *, existing=None, actor=None):
     services_source = _https_url(merged.get("services_source_url"), "services_source_url")
     operating_status = _text(merged, "operating_status", maximum=100, required=False)
     operating_source = _https_url(merged.get("operating_status_source_url"), "operating_status_source_url")
-    if not source:
-        raise ApiError(400, "source_required", "An official HTTPS source is required for every facility record.")
-    if services and not services_source:
-        raise ApiError(400, "services_source_required", "Provide an official HTTPS source for the service list.")
-    if operating_status and not operating_source:
-        raise ApiError(400, "operating_source_required", "Provide an official HTTPS source for the operating status.")
-    if merged.get("source_checked") not in (True, "true", "on") and merged.get("source_check_attested") is not True:
-        raise ApiError(400, "source_check_required", "Confirm that you checked the official source before publishing this record.")
     created = base.get("created_at", now_utc())
     return {
         "hospital_id": base.get("hospital_id", f"rw-{secrets.token_hex(4)}"),
@@ -97,8 +87,9 @@ def normalize_hospital(payload, *, existing=None, actor=None):
         "sector": _text(merged, "sector", maximum=80),
         "cell": _text(merged, "cell", maximum=80),
         "website": website or None,
-        "source_url": source,
-        "source_checked_at": now_utc(),
+        "source_url": source or None,
+        "source_checked_at": base.get("source_checked_at"),
+        "entry_method": "admin_manual",
         "services": services,
         "services_source_url": services_source or None,
         "operating_status": operating_status,

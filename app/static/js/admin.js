@@ -56,15 +56,10 @@ function fillHospitalEditor() {
   form.elements.sector.value = record.sector;
   form.elements.cell.value = record.cell;
   form.elements.website.value = record.website || "";
-  form.elements.source_url.value = record.source_url;
   form.elements.services.value = (record.services || []).join("\n");
-  form.elements.services_source_url.value = record.services_source_url || "";
   form.elements.operating_status.value = record.operating_status || "";
-  form.elements.operating_status_source_url.value = record.operating_status_source_url || "";
   form.elements.contact_phone.value = record.contact_phone || "";
   form.elements.contact_label.value = record.contact_label || "";
-  form.elements.contact_source_url.value = record.contact_source_url || "";
-  form.elements.source_checked.checked = false;
 }
 
 function fillResourceForm(formId, records, fields) {
@@ -121,15 +116,10 @@ function hospitalPayload(form) {
     sector: values.sector,
     cell: values.cell,
     website: values.website || null,
-    source_url: values.source_url,
     services: values.services.split("\n").map((item) => item.trim()).filter(Boolean),
-    services_source_url: values.services_source_url || null,
     operating_status: values.operating_status || null,
-    operating_status_source_url: values.operating_status_source_url || null,
-    source_checked: form.elements.source_checked.checked,
     contact_phone: values.contact_phone || null,
     contact_label: values.contact_label || null,
-    contact_source_url: values.contact_source_url || null,
   };
 }
 
@@ -260,25 +250,8 @@ function updateBedAvailabilitySummary() {
     `ICU: ${record.icu_total} total / ${record.icu_occupied} occupied / ${record.icu_reserved} reserved / ${record.icu_available} available.`;
 }
 
-function renderEmailStatus(status) {
-  const label = document.querySelector("#email-status-label");
-  const message = document.querySelector("#email-status-message");
-  const labels = {
-    configured: "Configured",
-    not_configured: "Not configured",
-    connection_failed: "Connection failed",
-  };
-  label.textContent = labels[status] || "Not configured";
-  label.dataset.state = status;
-  message.textContent = status === "configured"
-    ? "Gmail settings are present. Test the connection before relying on email delivery."
-    : status === "connection_failed"
-      ? "Gmail could not authenticate or connect. Check the MAIL_* values in the local .env file."
-      : "Set MAIL_SERVER, MAIL_PORT, MAIL_USE_TLS, MAIL_USERNAME, MAIL_PASSWORD, and MAIL_DEFAULT_SENDER in .env.";
-}
-
 async function loadAdminData() {
-  const [hospitals, reports, contacts, firstAid, audit, accounts, summary, beds, staff, ambulances, requests, emailStatus] = await Promise.all([
+  const [hospitals, reports, contacts, firstAid, audit, accounts, summary, beds, staff, ambulances, requests] = await Promise.all([
     adminRequest("/api/hospitals"),
     adminRequest("/api/admin/resource-reports"),
     adminRequest("/api/emergency-contacts"),
@@ -290,7 +263,6 @@ async function loadAdminData() {
     adminRequest("/api/medical-staff"),
     adminRequest("/api/ambulances"),
     adminRequest("/api/admin/requests"),
-    adminRequest("/api/admin/email/status"),
   ]);
   renderAdminMetrics(summary, beds.items, staff.items, ambulances.items, requests.items);
   hospitalRecords = hospitals.items;
@@ -299,7 +271,6 @@ async function loadAdminData() {
   ambulanceRecords = reports.items.map((row) => row.ambulances);
   resourceReports = reports.reports || [];
   renderResourceReports(resourceReports);
-  renderEmailStatus(emailStatus.status);
   firstAidRecords = firstAid.items;
   accountRecords = accounts.items;
   const registeredHospitals = hospitalRecords.filter((row) =>
@@ -419,24 +390,6 @@ async function logoutAdmin() {
 document.querySelector("#logout-button").addEventListener("click", logoutAdmin);
 document.querySelector("#admin-sidebar-logout").addEventListener("click", logoutAdmin);
 
-document.querySelector("#email-test-button").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  try {
-    const result = await adminRequest("/api/admin/email/test", {
-      method: "POST",
-      authenticated: true,
-      body: {},
-    });
-    renderEmailStatus(result.status);
-    document.querySelector("#email-status-message").textContent = result.message;
-  } catch (error) {
-    showAdminMessage(error.message, "error");
-  } finally {
-    button.disabled = false;
-  }
-});
-
 document.querySelector("#hospital-edit-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -445,7 +398,7 @@ document.querySelector("#hospital-edit-form").addEventListener("submit", async (
     await adminRequest(`/api/admin/hospitals/${encodeURIComponent(id)}`, {
       method: "PUT", authenticated: true, body: hospitalPayload(form),
     });
-    showAdminMessage("Source-verified facility details saved.");
+    showAdminMessage("Hospital details saved.");
     await loadAdminData();
   } catch (error) {
     showAdminMessage(error.message, "error");
@@ -459,7 +412,7 @@ document.querySelector("#hospital-add-form").addEventListener("submit", async (e
     await adminRequest("/api/admin/hospitals", {
       method: "POST", authenticated: true, body: hospitalPayload(form),
     });
-    showAdminMessage("Source-verified facility added.");
+    showAdminMessage("Hospital added successfully.");
     form.reset();
     await loadAdminData();
   } catch (error) {
@@ -475,11 +428,9 @@ document.querySelector("#beds-form").addEventListener("submit", async (event) =>
   const body = {};
   ["total_beds", "occupied_beds", "icu_total", "icu_occupied", "emergency_total", "emergency_occupied"]
     .forEach((field) => { body[field] = Number(values[field]); });
-  body.verified = form.elements.verified.checked;
-  body.verification_note = values.verification_note;
   try {
     await adminRequest(`/api/admin/beds/${id}`, { method: "PUT", authenticated: true, body });
-    showAdminMessage("Verified bed resource report saved and published.");
+    showAdminMessage("Bed information updated successfully.");
     await loadAdminData();
   } catch (error) {
     showAdminMessage(error.message, "error");
@@ -506,12 +457,10 @@ document.querySelector("#staff-form").addEventListener("submit", async (event) =
     nurses_on_duty: Number(values.nurses_on_duty),
     specialists_on_duty: Number(values.specialists_on_duty),
     departments,
-    verified: form.elements.verified.checked,
-    verification_note: values.verification_note,
   };
   try {
     await adminRequest(`/api/admin/medical-staff/${id}`, { method: "PUT", authenticated: true, body });
-    showAdminMessage("Verified staffing report saved and published.");
+    showAdminMessage("Staffing information updated successfully.");
     await loadAdminData();
   } catch (error) {
     showAdminMessage(error.message, "error");
@@ -528,12 +477,10 @@ document.querySelector("#ambulance-form").addEventListener("submit", async (even
     assigned: Number(values.assigned),
     responding: Number(values.responding),
     maintenance: Number(values.maintenance),
-    verified: event.currentTarget.elements.verified.checked,
-    verification_note: values.verification_note,
   };
   try {
     await adminRequest(`/api/admin/ambulances/${id}`, { method: "PUT", authenticated: true, body });
-    showAdminMessage("Verified ambulance report saved and published.");
+    showAdminMessage("Ambulance information updated successfully.");
     await loadAdminData();
   } catch (error) {
     showAdminMessage(error.message, "error");
